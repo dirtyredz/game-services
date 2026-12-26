@@ -4,5 +4,13 @@
   "printWidth": 100,
   "tabWidth": 2,
   "trailingComma": "all",
-  "endOfLine": "lf"
+  "endOfLine": "lf",
+  "overrides": [
+    {
+      "files": ["{src,tests}/worker/*.ts", "{scripts,tests}/cloudflare/*.mjs"],
+      "options": {
+        "printWidth": 80
+      }
+    }
+  ]
 }
