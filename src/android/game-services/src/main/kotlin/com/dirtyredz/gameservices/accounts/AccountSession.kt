@@ -1,5 +1,6 @@
 package com.dirtyredz.gameservices.accounts
 
+import com.dirtyredz.gameservices.world.WorldClient
 import java.io.IOException
 import java.util.UUID
 
@@ -11,6 +12,8 @@ class AccountSession internal constructor(
     private val client: AccountClient, val account: String, private val id: String
 ) {
     private suspend fun <T> use(block: AccountClient.Operation.() -> T) = client.useSession(id, block)
+
+    val world = WorldClient(client, id)
 
     suspend fun refresh() = use { this.refresh() }
 

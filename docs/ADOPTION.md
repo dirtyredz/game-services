@@ -1,4 +1,4 @@
-# Android family and account APIs
+# Android family, account and World APIs
 
 Use the `game-services` Android library (min SDK 26). Games own all screens, navigation,
 grown-up checks, gameplay and artwork. The API lives under `com.dirtyredz.gameservices`.
@@ -145,3 +145,45 @@ val receipt = signedIn.sync(queued)
   through recovery. Revocation and game or account removal disable affected installations.
   Refresh the family session after membership changes. Offer the Worker's
   `/recovery-help` and `/delete-account` pages for manual review.
+
+## World screens
+
+Use `signedIn.world` with an acknowledged profile ID. This client implements
+[World v3](API.md#world) directly. No additional Star Sling source was copied.
+Star Sling requires Teen or Adult age, saves and explicit `Consent.world` permission.
+Submit consent and sign in again after a change. Math Hyperdrive has no ranked rules yet.
+Keep rankings ephemeral. Clear all windows on age, permission, profile or session
+changes, `AccountUnavailable`, `RecoveryRequired`, rejection or service switch-off
+(503). The library keeps no standings cache. Offer local play throughout.
+
+1. Read `status(profile)` for enrollment, alias, picture, best and maximum start.
+   For a new entry call `preview()` to roll or reroll. Show the returned colors,
+   objects and alias. For edits use `preview(AliasChoice(color, objectIndex, number))`
+   with zero-based indices and 0–999. After explicit approval call
+   `enroll(profile, preview.choice, picture, optIn = true)` with picture 0–17.
+   On 409 recheck status before choosing again.
+2. Offer levels 1 through the acknowledged `maxStart`. Await `issue` before play.
+   It checks fresh status, including after a lost reply. Keep the game’s own
+   local turn regardless of World acceptance. Use total score including 30 per
+   skipped level and active milliseconds. See the API for timing and limits.
+
+   ```kotlin
+   import com.dirtyredz.gameservices.world.*
+
+   val world = signedIn.world
+   val attempt = world.issue(profile, selectedLevel)
+   // After play, persist before trying the network
+   val turn = world.complete(attempt, score, durationMs)
+   val receipt = world.submit(turn)
+   ```
+
+3. On restart or reconnect read `pending()`. Retry `submit(turn)` with backoff
+   on temporary failure. An identical retry returns the original receipt.
+   Stop retrying 409 or 422 and reload status. Expired attempts drop on the
+   next World action (30 minutes from issue). Refresh preserves attempts.
+   A new login ends them. Never unlock from a pending score or personal save.
+4. Render `standings(profile).top` in order with server ranks and show the nullable
+   `own` row even outside the page. Use `report(profile, row, ReportReason.Alias)`
+   or `ReportReason.Score` for another player. Confirm `withdraw(profile)` before
+   clearing that entry and its attempts. Rejoining starts over. Withdraw before
+   disabling device permission if the player also wants their entry removed.

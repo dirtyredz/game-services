@@ -1,0 +1,202 @@
+package com.dirtyredz.gameservices.world
+
+import com.dirtyredz.gameservices.accounts.*
+import com.dirtyredz.gameservices.sharing.DeviceAge
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.IOException
+
+class WorldClientTest {
+    private val storage = object : AccountStorage {
+        override var token: String? = null
+        var state: Fields = emptyMap()
+        override fun read() = state
+        override fun write(state: Fields) { this.state = state }
+        override fun register(value: String) { token = value }
+    }
+    private var consent = Consent(DeviceAge.Teen, true, true)
+    private var now = 1000L
+    private var generation = 0
+    private var rotations = 0
+    private var issued = 0
+    private var enrolled = true
+    private var best: Int? = null
+    private var loseReply = false
+    private var wrongReceipt = false
+    private var reject = false
+    private var restrictDuringRead = false
+    private val requests = mutableListOf<Pair<String, Fields>>()
+    private val choice = mapOf("color" to 0, "object" to 1, "number" to 7)
+    private val alias = "Blue Star 007"
+
+    private fun session(): Fields = mapOf("account" to "account", "id" to "session$generation",
+        "access" to "access$rotations", "refresh" to "refresh$rotations",
+        "expires" to now + 600, "refreshUntil" to now + 5000)
+
+    private val api = AccountApi { path, token, access, body ->
+        when (path) {
+            "/v1/devices" -> mapOf("token" to "installation")
+            "/v3/eligibility" -> requireNotNull(body)
+            "/v3/auth/register" -> { generation++; session() }
+            "/v3/auth/refresh" -> { rotations++; session() }
+            "/v3/auth/sign-out" -> mapOf("signedOut" to true)
+            else -> {
+                assertEquals("installation", token)
+                assertEquals("access$rotations", access)
+                requireNotNull(body)
+                requests.add(path to body)
+                when (path) {
+                    "/v3/world/preview" -> mapOf("colors" to listOf("Blue"),
+                        "objects" to listOf("Comet", "Star"), "choice" to choice, "alias" to alias)
+                    "/v3/world/enroll" -> {
+                        enrolled = true
+                        mapOf("alias" to alias, "picture" to 3)
+                    }
+                    "/v3/world/status" -> mapOf("enrolled" to enrolled,
+                        "alias" to alias.takeIf { enrolled }, "picture" to 3.takeIf { enrolled },
+                        "best" to best, "maxStart" to (1 + (best ?: 0) / 30))
+                    "/v3/world/attempt" -> mapOf("attempt" to "turn${++issued}",
+                        "rules" to 1, "expires" to now + 1800, "startLevel" to body["startLevel"])
+                    "/v3/world/submit" -> {
+                        if (reject) throw AccountRejected(422)
+                        if (loseReply) throw IOException()
+                        mapOf("attempt" to if (wrongReceipt) "other" else body["attempt"],
+                            "best" to 30, "maxStart" to 2)
+                    }
+                    "/v3/world/standings" -> {
+                        if (restrictDuringRead) consent = Consent(null, true, true)
+                        val top = List(100) { mapOf("alias" to "Gold Star $it", "picture" to 1,
+                            "best" to 99, "rank" to 1) }
+                        mapOf("top" to top, "own" to best?.let {
+                            mapOf("alias" to alias, "picture" to 3, "best" to it, "rank" to 101)
+                        })
+                    }
+                    "/v3/world/report" -> mapOf("reported" to true)
+                    "/v3/world/withdraw" -> mapOf("withdrawn" to true)
+                    else -> error("Unexpected route")
+                }
+            }
+        }
+    }
+
+    private fun client(game: String = "star-sling") = AccountClient(game, storage, api, { consent }, { now })
+
+    private suspend fun start(client: AccountClient = client()): AccountSession {
+        client.submitConsent()
+        return client.confirmSavedKey("synthetic")
+    }
+
+    private suspend inline fun <reified T : Throwable> refused(block: suspend () -> Unit) {
+        try {
+            block()
+            fail("Expected refusal")
+        } catch (failure: Throwable) {
+            if (failure !is T) throw failure
+        }
+    }
+
+    @Test fun enrollmentAndPublicFields() = runBlocking {
+        val world = start().world
+        enrolled = false
+        assertFalse(world.status("p").enrolled)
+        val roll = world.preview()
+        assertTrue(requests.last().second.isEmpty())
+        assertEquals("Star", roll.objects[roll.choice.objectIndex])
+        assertEquals(alias, world.preview(roll.choice).alias)
+        assertEquals(choice, requests.last().second)
+        refused<IllegalArgumentException> { world.enroll("p", roll.choice, 3, false) }
+        assertFalse(enrolled)
+        assertEquals(Enrollment(alias, 3), world.enroll("p", roll.choice, 3, true))
+        assertEquals(choice + mapOf("profile" to "p", "picture" to 3, "optIn" to true), requests.last().second)
+        assertNull(world.standings("p").own)
+        best = 30
+        val board = world.standings("p")
+        assertEquals(100, board.top.size)
+        assertEquals(101L, requireNotNull(board.own).rank)
+        assertEquals(1L, board.top.last().rank)
+        assertFalse(storage.read().toString().contains("Gold Star"))
+        world.report("p", board.top.first(), ReportReason.Score)
+        assertEquals(mapOf("profile" to "p", "target" to "Gold Star 0", "reason" to "score"),
+            requests.last().second)
+    }
+
+    @Test fun durableRetryAcrossRestartAndRefresh() = runBlocking {
+        val world = start().world
+        val attempt = world.issue("p", 1)
+        val completed = world.complete(attempt, 30, 2500)
+        refused<IllegalStateException> { world.complete(attempt, 60, 5000) }
+        loseReply = true
+        refused<IOException> { world.submit(completed) }
+        val original = requests.last().second
+        assertEquals(mapOf("profile" to "p", "attempt" to attempt.id, "rules" to 1L,
+            "startLevel" to 1L, "score" to 30, "durationMs" to 2500L), original)
+        now += 601
+        val resumed = requireNotNull(client().current()).world
+        val pending = resumed.pending().single()
+        refused<IllegalArgumentException> { resumed.issue("p", 2) }
+        assertEquals(1, issued)
+        assertEquals(1, rotations)
+        loseReply = false
+        wrongReceipt = true
+        refused<IOException> { resumed.submit(pending) }
+        assertEquals(30, resumed.pending().single().score)
+        wrongReceipt = false
+        assertEquals(WorldReceipt(attempt.id, 30, 2), resumed.submit(pending))
+        assertEquals(original, requests.last().second)
+        assertTrue(resumed.pending().isEmpty())
+        best = 30
+        assertEquals(2, resumed.issue("p", 2).startLevel)
+    }
+
+    @Test fun rejectionExpiryWithdrawalAndSessionScope() = runBlocking {
+        val client = client()
+        val world = start(client).world
+        val first = world.complete(world.issue("p", 1), 30, 1)
+        reject = true
+        refused<AccountRejected> { world.submit(first) }
+        assertEquals(1, world.pending().size)
+        now = first.attempt.expires
+        assertTrue(world.pending().isEmpty())
+        refused<IllegalStateException> { world.submit(first) }
+        world.complete(world.issue("p", 1), 2, 500)
+        world.complete(world.issue("q", 1), 1, 500)
+        world.withdraw("p")
+        assertEquals("q", world.pending().single().attempt.profile)
+        val replacement = client.confirmSavedKey("synthetic")
+        refused<RecoveryRequired> { world.pending() }
+        assertTrue(replacement.world.pending().isEmpty())
+        replacement.world.complete(replacement.world.issue("q", 1), 1, 500)
+        replacement.signOut()
+        assertFalse("attempts" in storage.read())
+    }
+
+    @Test fun blockedBeforeRefreshOrWorldRequest() = runBlocking {
+        val world = start().world
+        now += 601
+        for (age in listOf(null, DeviceAge.Under13)) {
+            consent = Consent(age, true, true)
+            refused<AccountUnavailable> { world.standings("p") }
+            refused<AccountUnavailable> { world.pending() }
+        }
+        val child = start().world
+        refused<AccountUnavailable> { child.preview() }
+        consent = Consent(DeviceAge.Adult, true, false)
+        val disabled = start().world
+        refused<AccountUnavailable> { disabled.issue("p", 1) }
+        consent = consent.copy(world = true)
+        val math = start(client("math-hyperdrive")).world
+        refused<AccountUnavailable> { math.status("p") }
+        assertTrue(requests.isEmpty())
+        assertEquals(0, rotations)
+    }
+
+    @Test fun ageChangeDropsInflightRanking() = runBlocking {
+        val world = start().world
+        restrictDuringRead = true
+        refused<AccountUnavailable> { world.standings("p") }
+        refused<AccountUnavailable> { world.standings("p") }
+        assertEquals(1, requests.size)
+        assertFalse(storage.read().toString().contains("Gold Star"))
+    }
+}
