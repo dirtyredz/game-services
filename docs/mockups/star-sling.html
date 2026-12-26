@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Star Sling · Shared screens</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body,
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      body {
+        background: #080e32;
+        font:
+          600 17px/1.4 "Segoe UI",
+          sans-serif;
+        text-align: center;
+      }
+      article {
+        min-height: 100svh;
+        position: relative;
+        isolation: isolate;
+        padding: 18px 18px 26px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      header {
+        width: min(100%, 1000px);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: #fff9eb;
+        font-size: 15px;
+      }
+      h1 {
+        font-size: clamp(22px, 6.8vw, 32px);
+        line-height: 1.16;
+        min-height: 116px;
+        display: grid;
+        place-items: center;
+        max-width: calc(100% - 74px);
+        text-wrap: balance;
+      }
+      main {
+        display: grid;
+        gap: 20px;
+        width: min(100%, 448px);
+      }
+      section {
+        display: grid;
+        gap: 10px;
+        padding: 16px 16px;
+        align-content: center;
+      }
+      button,
+      header span {
+        padding: 11px 13px;
+        min-height: 50px;
+        font-size: 18px;
+        line-height: 1.22;
+      }
+      h2 {
+        font-size: 23px;
+        line-height: 1.2;
+        text-wrap: balance;
+      }
+      aside,
+      .field {
+        border-radius: 15px;
+        padding: 11px;
+        font-weight: 800;
+      }
+      aside,
+      small {
+        font-size: 15px;
+      }
+      .field {
+        font-size: 21px;
+      }
+      svg {
+        stroke-linejoin: round;
+        stroke-linecap: round;
+        vertical-align: middle;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .pair button {
+        padding: 9px 4px;
+        font-size: 16px;
+      }
+      .pair svg {
+        display: block;
+        margin: 0 auto 6px;
+      }
+      small {
+        display: block;
+        margin-top: 4px;
+        font-family: "Segoe UI", sans-serif;
+      }
+      @media (min-width: 850px) {
+        article {
+          padding: 34px 44px 32px;
+        }
+        main {
+          width: min(100%, 940px);
+          grid-template-columns: 1fr 1fr;
+          gap: 28px;
+        }
+        section {
+          padding: 28px;
+          gap: 16px;
+        }
+        h1 {
+          font-size: 42px;
+          min-height: clamp(140px, 24vh, 270px);
+        }
+        body {
+          font-size: 19px;
+        }
+        button {
+          font-size: 20px;
+        }
+        h2 {
+          font-size: 27px;
+        }
+      }
+
+      article {
+        color: #302054;
+        background:
+          radial-gradient(circle at 12px 12px, #fff9eb99 1.6px, transparent 2px) 0 0/107px 117px,
+          radial-gradient(circle at 48px 65px, #fff9eb99 1px, transparent 2px) 0 0/85px 93px,
+          linear-gradient(#4430ad, #8663ee 37%, #ee95cf 68%, #ffbd9f);
+      }
+      article:before {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        inset: auto 0 0;
+        height: 195px;
+        background:
+          radial-gradient(circle at 50% 110%, #fff9eb 69%, transparent 70%) 0 92px/164px 135px
+            repeat-x,
+          radial-gradient(circle at 50% 100%, #ffe4c8 69%, transparent 70%) 61px 59px/191px 159px
+            repeat-x,
+          radial-gradient(circle at 50% 100%, #ffcdd0 69%, transparent 70%) 0 5px/237px 192px
+            repeat-x;
+      }
+      h1,
+      h2,
+      button,
+      header span {
+        font-family: "Cooper Black", Georgia, serif;
+        font-weight: 900;
+      }
+      h1 {
+        color: #ffcf47;
+        paint-order: stroke fill;
+        -webkit-text-stroke: 4px #302054;
+        text-shadow: 0 5px #302054;
+      }
+      section,
+      button,
+      header span {
+        border: 3px solid #302054;
+        border-radius: 26px;
+        background: #fff9eb;
+        box-shadow: 0 4px #302054;
+        color: #302054;
+      }
+      button,
+      aside {
+        background: #e8e1ff;
+      }
+      aside,
+      small {
+        color: #5733b5;
+      }
+      .primary {
+        background: #ffcf47;
+      }
+      .field {
+        border: 3px solid #643bc3;
+        background: white;
+      }
+      .ball {
+        position: absolute;
+        top: 93px;
+        left: 4%;
+        transform: rotate(-16deg);
+      }
+      .right {
+        left: auto;
+        right: 4%;
+        transform: rotate(17deg);
+      }
+      @media (min-width: 850px) {
+        .ball {
+          top: 18%;
+          left: 19%;
+          scale: 1.5;
+        }
+        .right {
+          left: auto;
+          right: 19%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute">
+      <defs>
+        <radialGradient id="b1" cx=".35" cy=".25" r=".75">
+          <stop stop-color="#ffabc5" />
+          <stop offset=".65" stop-color="#ff5086" />
+          <stop offset="1" stop-color="#cf2368" />
+        </radialGradient>
+        <radialGradient id="b2" cx=".35" cy=".25" r=".75">
+          <stop stop-color="#bbfff6" />
+          <stop offset=".65" stop-color="#34e4d2" />
+          <stop offset="1" stop-color="#0593be" />
+        </radialGradient>
+        <g id="Fox">
+          <path
+            stroke="#302054"
+            stroke-width="5.5"
+            fill="#ff7726"
+            d="M-39 -42L-11 -26Q0 -29 11 -26L39 -42L35 -6L44 9L0 43L-44 9L-35 -6Z"
+          />
+          <path fill="#302054" d="M-32 -31L-15 -22L-30 -13ZM32 -31L15 -22L30 -13Z" />
+          <path fill="#fff6db" d="M-41 9Q-14 3 0 27Q14 3 41 9L0 40Z" />
+          <path
+            fill="#302054"
+            d="M-30 -7L-7 1Q-20 12 -30 -7M30 -7L7 1Q20 12 30 -7M-10 23Q0 19 10 23L0 34Z"
+          />
+        </g>
+        <g id="Orbit" transform="rotate(-25)">
+          <circle stroke="#302054" stroke-width="5.5" r="35" fill="#8052ed" />
+          <path
+            fill="#c59aff"
+            d="M-31 -11Q-18 -41 13 -30L25 -21H-10Q-18 -21 -18 -16T-10 -11H7Q15 -11 15 -6T7 -1H-32Z"
+          />
+          <path fill="#5032ad" d="M-29 15H29Q5 48 -29 15" />
+          <path
+            stroke="#302054"
+            stroke-width="5.5"
+            fill="#ffcb39"
+            d="M-35 -11C-70 -4 -58 17 0 17S70 -4 35 -11L35 -2C66 7 -66 7 -35 -2Z"
+          />
+          <path
+            fill="#ffcb39"
+            stroke-width="3.5"
+            d="M42 -37L46 -28L55 -24L46 -20L42 -11L38 -20L29 -24L38 -28Z"
+          />
+        </g>
+        <g id="DJ">
+          <path stroke="#302054" stroke-width="5.5" fill="#614297" d="M-41 40Q-38 21 0 21T41 40Z" />
+          <path stroke="#302054" stroke-width="5.5" fill="#b96243" d="M-12 16V28Q0 43 12 28V16Z" />
+          <path
+            stroke="#302054"
+            stroke-width="5.5"
+            fill="#e99159"
+            d="M-29 -15Q-26 -40 0 -40T29 -15L25 10Q0 46 -25 10Z"
+          />
+          <path
+            fill="#302054"
+            d="M-32 -3Q-47 -35 -25 -35Q-17 -50 0 -43Q24 -53 30 -32Q44 -26 31 -2L19 -21Q0 -12 -17 -20Z"
+          />
+          <path fill="#27e7cd" d="M-27 -8H27L21 7H6L0 0L-6 7H-21Z" />
+          <path stroke="#fff6db" stroke-width="4" d="M-4 15L5 13" />
+          <path
+            stroke="#302054"
+            stroke-width="5.5"
+            fill="#ffbe28"
+            d="M-30 -11H-36Q-43 -11 -43 -4V8Q-43 15 -36 15H-30ZM30 -11H36Q43 -11 43 -4V8Q43 15 36 15H30Z"
+          />
+        </g>
+      </defs>
+    </svg>
+    <article id="age">
+      <header><span>← Back</span>Star Sling</header>
+      <svg
+        class="ball"
+        width="40"
+        height="66"
+        viewBox="-37 -42 74 124"
+        stroke="#302054"
+        stroke-width="3"
+      >
+        <path d="M0 34q-15 13 0 22t0 23" fill="none" stroke-width="1.6" />
+        <path
+          d="M-6 42L0 30 6 42Z M0 36C-17 36 -32 11 -32 -6A32 32 0 0 1 32 -6C32 11 17 36 0 36Z"
+          fill="url(#b2)"
+        />
+        <path d="M-21 -8Q-20 -20 -10 -24" stroke="white" stroke-width="6" fill="none" />
+        <path d="M-10 4v2m20 -2v2M-4 9q4 5 8 0" fill="none" /></svg
+      ><svg
+        class="ball right"
+        width="40"
+        height="66"
+        viewBox="-37 -42 74 124"
+        stroke="#302054"
+        stroke-width="3"
+      >
+        <path d="M0 34q-15 13 0 22t0 23" fill="none" stroke-width="1.6" />
+        <path
+          d="M-6 42L0 30 6 42Z M0 36C-17 36 -32 11 -32 -6A32 32 0 0 1 32 -6C32 11 17 36 0 36Z"
+          fill="url(#b1)"
+        />
+        <path d="M-21 -8Q-20 -20 -10 -24" stroke="white" stroke-width="6" fill="none" />
+        <path d="M-10 4v2m20 -2v2M-4 9q4 5 8 0" fill="none" />
+      </svg>
+      <h1>Age group</h1>
+      <main>
+        <section>
+          <h2>How old is the person who usually uses this device?</h2>
+          <button class="">Under 13</button><button class="">13–17</button
+          ><button class="">18+</button>
+        </section>
+        <section>
+          <h2>On this device</h2>
+          <p>We keep the age group here. Adding a player won’t change it.</p>
+          <aside>Made a mistake? A grown-up can change this in Settings.</aside>
+          <button class="">Skip & play locally</button>
+        </section>
+      </main>
+    </article>
+    <article id="account">
+      <header><span>← Back</span>Star Sling · Settings</header>
+      <svg
+        class="ball"
+        width="40"
+        height="66"
+        viewBox="-37 -42 74 124"
+        stroke="#302054"
+        stroke-width="3"
+      >
+        <path d="M0 34q-15 13 0 22t0 23" fill="none" stroke-width="1.6" />
+        <path
+          d="M-6 42L0 30 6 42Z M0 36C-17 36 -32 11 -32 -6A32 32 0 0 1 32 -6C32 11 17 36 0 36Z"
+          fill="url(#b2)"
+        />
+        <path d="M-21 -8Q-20 -20 -10 -24" stroke="white" stroke-width="6" fill="none" />
+        <path d="M-10 4v2m20 -2v2M-4 9q4 5 8 0" fill="none" /></svg
+      ><svg
+        class="ball right"
+        width="40"
+        height="66"
+        viewBox="-37 -42 74 124"
+        stroke="#302054"
+        stroke-width="3"
+      >
+        <path d="M0 34q-15 13 0 22t0 23" fill="none" stroke-width="1.6" />
+        <path
+          d="M-6 42L0 30 6 42Z M0 36C-17 36 -32 11 -32 -6A32 32 0 0 1 32 -6C32 11 17 36 0 36Z"
+          fill="url(#b1)"
+        />
+        <path d="M-21 -8Q-20 -20 -10 -24" stroke="white" stroke-width="6" fill="none" />
+        <path d="M-10 4v2m20 -2v2M-4 9q4 5 8 0" fill="none" />
+      </svg>
+      <h1>Account & recovery</h1>
+      <main>
+        <section>
+          <h2>One account, two games</h2>
+          <p>
+            Use the same account for Star Sling and Math Hyperdrive. Each game keeps its own saves
+            and scores.
+          </p>
+          <button class="">Continue with Google</button
+          ><button class="">Create a recovery key</button>
+        </section>
+        <section>
+          <h2>Already have an account?</h2>
+          <p>Use Google or your key to recover all your saved players for this game.</p>
+          <button class="primary">Recover my account</button>
+          <aside>Joining a family board is a separate choice.</aside>
+          <button class="">Keep playing locally</button>
+        </section>
+      </main>
+    </article>
+    <article id="nickname">
+      <header><span>← Back</span>Star Sling · Family</header>
+      <svg
+        class="ball"
+        width="40"
+        height="66"
+        viewBox="-37 -42 74 124"
+        stroke="#302054"
+        stroke-width="3"
+      >
+        <path d="M0 34q-15 13 0 22t0 23" fill="none" stroke-width="1.6" />
+        <path
+          d="M-6 42L0 30 6 42Z M0 36C-17 36 -32 11 -32 -6A32 32 0 0 1 32 -6C32 11 17 36 0 36Z"
+          fill="url(#b2)"
+        />
+        <path d="M-21 -8Q-20 -20 -10 -24" stroke="white" stroke-width="6" fill="none" />
+        <path d="M-10 4v2m20 -2v2M-4 9q4 5 8 0" fill="none" /></svg
+      ><svg
+        class="ball right"
+        width="40"
+        height="66"
+        viewBox="-37 -42 74 124"
+        stroke="#302054"
+        stroke-width="3"
+      >
+        <path d="M0 34q-15 13 0 22t0 23" fill="none" stroke-width="1.6" />
+        <path
+          d="M-6 42L0 30 6 42Z M0 36C-17 36 -32 11 -32 -6A32 32 0 0 1 32 -6C32 11 17 36 0 36Z"
+          fill="url(#b1)"
+        />
+        <path d="M-21 -8Q-20 -20 -10 -24" stroke="white" stroke-width="6" fill="none" />
+        <path d="M-10 4v2m20 -2v2M-4 9q4 5 8 0" fill="none" />
+      </svg>
+      <h1>My nickname</h1>
+      <main>
+        <section>
+          <h2>Pick a nickname</h2>
+          <p>Use 1–24 letters. Leave out personal details.</p>
+          <div class="field">Fizzle</div>
+          <div class="pair">
+            <button class="">
+              <svg width="58" height="58" viewBox="-58 -58 116 116"><use href="#Fox" /></svg
+              >Selected ✓</button
+            ><button class="">
+              <svg width="58" height="58" viewBox="-58 -58 116 116"><use href="#DJ" /></svg>Choose
+            </button>
+          </div>
+        </section>
+        <section>
+          <h2>Private family board</h2>
+          <p>
+            Everyone on this board can see your nickname, picture and best score. Any member can
+            play as you.
+          </p>
+          <button class="primary">Add Fizzle</button><button class="">Pick a family player</button>
+        </section>
+      </main>
+    </article>
+    <article id="adult">
+      <header><span>← Back</span>Star Sling · Family</header>
+      <svg
+        class="ball"
+        width="40"
+        height="66"
+        viewBox="-37 -42 74 124"
+        stroke="#302054"
+        stroke-width="3"
+      >
+        <path d="M0 34q-15 13 0 22t0 23" fill="none" stroke-width="1.6" />
+        <path
+          d="M-6 42L0 30 6 42Z M0 36C-17 36 -32 11 -32 -6A32 32 0 0 1 32 -6C32 11 17 36 0 36Z"
+          fill="url(#b2)"
+        />
+        <path d="M-21 -8Q-20 -20 -10 -24" stroke="white" stroke-width="6" fill="none" />
+        <path d="M-10 4v2m20 -2v2M-4 9q4 5 8 0" fill="none" /></svg
+      ><svg
+        class="ball right"
+        width="40"
+        height="66"
+        viewBox="-37 -42 74 124"
+        stroke="#302054"
+        stroke-width="3"
+      >
+        <path d="M0 34q-15 13 0 22t0 23" fill="none" stroke-width="1.6" />
+        <path
+          d="M-6 42L0 30 6 42Z M0 36C-17 36 -32 11 -32 -6A32 32 0 0 1 32 -6C32 11 17 36 0 36Z"
+          fill="url(#b1)"
+        />
+        <path d="M-21 -8Q-20 -20 -10 -24" stroke="white" stroke-width="6" fill="none" />
+        <path d="M-10 4v2m20 -2v2M-4 9q4 5 8 0" fill="none" />
+      </svg>
+      <h1>Add a player</h1>
+      <main>
+        <section>
+          <h2>Set up a child’s name</h2>
+          <p>Enter a first name or nickname on your own account. Use 1–24 letters.</p>
+          <div class="field">Zipdrop</div>
+          <div class="pair">
+            <button class="">
+              <svg width="58" height="58" viewBox="-58 -58 116 116"><use href="#Fox" /></svg
+              >Choose</button
+            ><button class="">
+              <svg width="58" height="58" viewBox="-58 -58 116 116"><use href="#DJ" /></svg>Selected
+              ✓
+            </button>
+          </div>
+        </section>
+        <section>
+          <h2>Ready before the first turn</h2>
+          <p>Your family will see Zipdrop. Your child can pick this picture right after joining.</p>
+          <aside>Your device’s age group stays the same.</aside>
+          <button class="primary">Add Zipdrop to Family</button><button class="">Cancel</button>
+        </section>
+      </main>
+    </article>
+    <article id="pick">
+      <header><span>← Back</span>Star Sling · Family</header>
+      <svg
+        class="ball"
+        width="40"
+        height="66"
+        viewBox="-37 -42 74 124"
+        stroke="#302054"
+        stroke-width="3"
+      >
+        <path d="M0 34q-15 13 0 22t0 23" fill="none" stroke-width="1.6" />
+        <path
+          d="M-6 42L0 30 6 42Z M0 36C-17 36 -32 11 -32 -6A32 32 0 0 1 32 -6C32 11 17 36 0 36Z"
+          fill="url(#b2)"
+        />
+        <path d="M-21 -8Q-20 -20 -10 -24" stroke="white" stroke-width="6" fill="none" />
+        <path d="M-10 4v2m20 -2v2M-4 9q4 5 8 0" fill="none" /></svg
+      ><svg
+        class="ball right"
+        width="40"
+        height="66"
+        viewBox="-37 -42 74 124"
+        stroke="#302054"
+        stroke-width="3"
+      >
+        <path d="M0 34q-15 13 0 22t0 23" fill="none" stroke-width="1.6" />
+        <path
+          d="M-6 42L0 30 6 42Z M0 36C-17 36 -32 11 -32 -6A32 32 0 0 1 32 -6C32 11 17 36 0 36Z"
+          fill="url(#b1)"
+        />
+        <path d="M-21 -8Q-20 -20 -10 -24" stroke="white" stroke-width="6" fill="none" />
+        <path d="M-10 4v2m20 -2v2M-4 9q4 5 8 0" fill="none" />
+      </svg>
+      <h1>Who’s playing?</h1>
+      <main>
+        <section>
+          <h2>Pick a family player</h2>
+          <div class="pair">
+            <button class="">
+              <svg width="58" height="58" viewBox="-58 -58 116 116"><use href="#Fox" /></svg
+              >Fizzle<small>Best · 120</small></button
+            ><button class="">
+              <svg width="58" height="58" viewBox="-58 -58 116 116"><use href="#DJ" /></svg
+              >Zipdrop<small>✓ New player</small>
+            </button>
+          </div>
+          <button class="primary">Play as Zipdrop</button>
+        </section>
+        <section>
+          <h2>Need a new name?</h2>
+          <p>Pick a picture name or ask a grown-up to add you.</p>
+          <button class="">
+            <svg width="58" height="58" viewBox="-58 -58 116 116"><use href="#Orbit" /></svg>
+            Orbit</button
+          ><button class="">More picture names</button>
+          <aside>Names you type in local play stay on this device.</aside>
+        </section>
+      </main>
+    </article>
+  </body>
+</html>

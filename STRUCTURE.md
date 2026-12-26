@@ -14,4 +14,5 @@ Only `docs/` and `scripts/owner/` exist today.
 - `tests/worker/` (provisional): API tests.
 - `scripts/owner/`: owner-run PowerShell steps; `owner-run.ps1` is copied verbatim (1.0.0) from
   `~/.claude/templates/scripts`.
+- `docs/mockups/`: reference screen sheets for game teams; not built here.
 - `docs/`: living docs, plans and Docket items.

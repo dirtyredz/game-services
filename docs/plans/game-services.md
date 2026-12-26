@@ -20,9 +20,10 @@ This overrides the draft and the slice table below wherever they mention shared 
 
 - The plugin is the Worker API, the database and a headless Android library (API client, sessions, storage, sync, age/name/family policy). No Compose screens, `ServiceTheme`, `ServiceHost` or `A/ui/` (G3 table and exit, `A/ui/*` placement rows).
 - Each game builds its own screens in its own repo. Star Sling keeps its screens and builds account and recovery screens from its approved `accounts-*.html`; Math Hyperdrive designs its own under `dk-1d117372`.
-- S0 is dropped and its mockups are removed (history: commit `58c6539`).
+- S0 is closed: `docs/mockups/` is reference for the game teams only, nothing in it is built here.
 - The public deletion-request web page stays in S4: the API service serves it, it is not an app screen (lead reading of the ruling).
-- Family boards across games and under-13 recoverable accounts were not answered; the defaults below still apply.
+- Defaults pending the owner (not answered): family membership is per game with explicit join; under-13 devices may hold a recoverable account within the closed family only, never World.
+- The library's public API must expose everything a game needs to build its own screens, delivered with the slice that adds the behaviour: age band and correction, nickname rules and validation, picked-name lists, recovery and devices (S3), family create/join/invite/moderate (S2), world opt-in (S5), deletion (S4).
 
 Lead decision after the plan trimmer, 2026-12-26. It overrides every section below; where the draft and this section disagree, build this. Nothing is built yet.
 
