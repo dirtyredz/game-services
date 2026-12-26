@@ -139,6 +139,37 @@ test("refresh is single use and cannot extend fresh authentication, rotation and
   await call("accounts/sign-out-everywhere");
   await other.call("profiles", {}, 401);
   await call("profiles", {}, 401);
+  await call("auth/recover", { key });
+  const linked = await call("accounts/devices");
+  const signedOut = linked.devices.find((d) => d.signedIn === 0);
+  assert.ok(signedOut);
+  await call("accounts/revoke", { id: signedOut.id });
+  await other.call("auth/recover", { key }, 403);
+});
+
+test("switching accounts drops the prior session and never merges players", async (t) => {
+  const { call, create, env } = await setup(t);
+  const first = await create();
+  await call("profiles/attach", player);
+  const other = await install(env.DB);
+  const second = await other.create();
+  await call("auth/recover", { key: second.key });
+  assert.deepEqual((await call("profiles")).profiles, []);
+  await call("profiles", {}, 401, first.access);
+  await call("auth/refresh", { refresh: first.refresh }, 401);
+  await call("auth/recover", { key: first.key });
+  assert.equal((await call("profiles")).profiles.length, 1);
+});
+
+test("pending keys expire and cannot register on a different installation", async (t) => {
+  const { call, env } = await setup(t);
+  await call("eligibility", adult);
+  const { key } = await call("auth/key");
+  const second = await install(env.DB);
+  await second.call("eligibility", adult);
+  await second.call("auth/register", { key, saved: true }, 400);
+  t.mock.timers.tick(300000);
+  await call("auth/register", { key, saved: true }, 400);
 });
 
 test("lost installation loses board, access and refresh, replacement still needs an invitation", async (t) => {
