@@ -23,3 +23,7 @@ Use the shared plan G7.3 reached-level formula, including level 334 from 9,990. 
 ## S1 Worker source and authority
 
 Imported the Worker, tests, migrations and runner from Star Sling main at `c3f9ea4c00aa0eec622a9b331005e0a6b1080bb0` (dk-8b922a53). Star Sling retains deploy and database authority. Re-pin at cutover and measure family preservation before live changes. Reserve `0007` for Star Sling child names (dk-a81c9954). That migration was absent from the pinned main.
+
+## Cloudflare enrollment (dk-e7965b2a)
+
+Adapted the enrollment files from the same import, checked against Star Sling `46d68c9d034c499afd2a18e1c1475b012bf6dbaf` (dk-da56e5fe). Its Gotchas records the missing OAuth create grant ([cf issue 607](https://github.com/cloudflare/cf/issues/607)). Its login plan documents selection of existing Workers. Neither that flow nor local Wrangler 4.125.0 establishes a selector for future script names. Use the account-wide Workers Scripts Edit fallback until both exist, then narrow under dk-86386f99. Account-wide D1 Edit stays in place.

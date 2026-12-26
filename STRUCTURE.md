@@ -37,7 +37,9 @@ docs/
   enrollment, ranked turns, standings and reporting. See `docs/ADOPTION.md`.
 - `anu.commands.json` defines the Android fast gate.
 - `db/migrations/` holds the ordered D1 SQL chain. `wrangler.toml` binds a local database, with an `env.staging` block for staging.
-- `scripts/cloudflare/` holds the guarded runner. `tests/cloudflare/` covers its offline commands, synthetic remote responses and the empty D1 migration test.
+- `scripts/cloudflare/` holds the guarded runner. Owner enrollment uses `login.mjs`, read-only
+  checks in `token.mjs` and the isolated 1Password SDK in `enrollment/`. `tests/cloudflare/`
+  covers offline commands, synthetic remote responses and the empty D1 migration test.
 - `scripts/owner/`: owner-run PowerShell steps; `owner-run.ps1` is copied verbatim (1.0.0) from
   `~/.claude/templates/scripts`.
 - `docs/mockups/`: reference screen sheets for game teams; not built here.
