@@ -1,4 +1,3 @@
 # Features
 
-Only the Android configuration type and Worker 404 fallback exist. Requested (dk-abdc877c): accounts and recovery, 13+ age gate, kids names, family
-boards, world leaderboard.
+The local Worker supports device registration, family boards, scores, pictures and moderation. The Android library currently exposes configuration. Accounts, recovery, age and child-name policy, and World standings remain planned.

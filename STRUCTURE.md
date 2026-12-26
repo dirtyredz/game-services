@@ -10,7 +10,8 @@ See `docs/`. Work items: Docket (`dk`, see AGENTS.md).
 - `src/android/` is a standalone Gradle build. Its `game-services/` module holds the headless
   Kotlin library in `src/main/kotlin/` and JVM tests in `src/test/kotlin/`.
 - `anu.commands.json` defines the Android fast gate.
-- `db/migrations/` arrives with the Worker move in S1.
+- `db/migrations/` holds the ordered D1 SQL chain. `wrangler.toml` binds a local database.
+- `scripts/cloudflare/` holds the guarded runner. `tests/cloudflare/` covers its offline commands, synthetic remote responses and the empty D1 migration test.
 - `scripts/owner/`: owner-run PowerShell steps; `owner-run.ps1` is copied verbatim (1.0.0) from
   `~/.claude/templates/scripts`.
 - `docs/mockups/`: reference screen sheets for game teams; not built here.
