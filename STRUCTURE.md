@@ -13,6 +13,10 @@ See `docs/`. Work items: Docket (`dk`, see AGENTS.md).
   and `support.ts` serves public request forms. `world/` owns opt-in, aliases, ranked attempts and standings. See `docs/API.md`.
 - `src/android/` is a standalone Gradle build. Its `game-services/` module holds the headless
   Kotlin library in `src/main/kotlin/` and JVM tests in `src/test/kotlin/`.
+  Under `com.dirtyredz.gameservices`, `sharing/` owns installation, membership, the
+  storage adapter and session. `players/` owns names and pictures. `scores/` owns
+  SQLite upgrades, standings, visibility and sync. `accounts/` owns the v3 client,
+  Keystore storage, player saves and device actions. See `docs/ADOPTION.md`.
 - `anu.commands.json` defines the Android fast gate.
 - `db/migrations/` holds the ordered D1 SQL chain. `wrangler.toml` binds a local database.
 - `scripts/cloudflare/` holds the guarded runner. `tests/cloudflare/` covers its offline commands, synthetic remote responses and the empty D1 migration test.

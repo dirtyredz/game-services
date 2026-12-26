@@ -2,6 +2,14 @@
 
 - `npm run test:fast` uses Node's native TypeScript stripping. Run `npm run typecheck` separately.
 - ANU syncs committed files only. Commit Android and command changes before queuing `fastCheck`.
+- Star Sling migrates its existing device token on first read. Use the same Worker
+  origin for Family and accounts and serialize first registration. Each consent
+  submission invalidates the session. A lost rotating refresh requires recovery.
+- Under-13 Family uses `board-0.db` even on a legacy installation. Always take the database
+  and preference suffix from the installation.
+- The Android client requires the child-name Worker revision with `roster=1` support.
+  A missing roster field fails refresh. A missing player pauses writes until reconfirmed.
+  Explicit removal or a 410 response permanently discards that player's queued work.
 - Both `0005` migrations are required. Keep their full filenames and bytes. The local D1 test checks the imported SHA-256 hashes and applies all files in filename order.
 - Keep `0007` reserved. Account tests add `0008` and `0009` after the legacy fixture. Cloudflare cutover histories must describe a contiguous prefix ending before `0006`.
 - Apply through `0009` even when World is off. Deletion and expiry include World records. The offline runner pins `WORLD` to `off` independently of family sharing.
