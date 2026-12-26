@@ -1,42 +1,16 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
-import { Writable } from "node:stream";
 import { pathToFileURL } from "node:url";
 import { requireSafe, Refusal } from "./targets.mjs";
 import { probe, templateUrl } from "./token.mjs";
 import { ensureDependencies } from "./dependencies.mjs";
+import { readHidden, windowsClipboard } from "./token-input.mjs";
 
 const title = "Game Services Cloudflare";
+// Not secret. Override with --account-id.
+const defaultAccount = "56ef4f4b38de350ea7be124222d200cc";
+const usage = "Expected login.mjs [--live [--account-id <id>] [--prompt]]";
 const dependencies = join(import.meta.dirname, "enrollment");
-
-export async function readHidden(
-  input = process.stdin,
-  output = process.stdout,
-  label = "token",
-) {
-  requireSafe(
-    input.isTTY,
-    "Run in an interactive terminal so the token stays hidden",
-  );
-  output.write("Paste the " + label + " (it stays hidden), then press Enter: ");
-  const reader = createInterface({
-    input,
-    output: new Writable({ write: (chunk, encoding, done) => done() }),
-    terminal: true,
-    historySize: 0,
-  });
-  try {
-    const value = await new Promise((resolve, reject) => {
-      reader.once("close", () => reject(new Refusal("No value entered")));
-      reader.question("", resolve);
-    });
-    return value.trim();
-  } finally {
-    reader.close();
-    output.write("\n");
-  }
-}
 
 export async function vaultStore(sdk) {
   const client = await sdk.createClient({
@@ -104,17 +78,52 @@ async function openVault(log) {
   return vaultStore(sdkModule.default ?? sdkModule);
 }
 
-async function enroll({ vault, read, request }, log) {
+function options(args) {
+  const [first, ...rest] = args;
+  requireSafe(!args.length || first === "--live", usage);
+  const parsed = { live: !!args.length, prompt: false, account: undefined };
+  while (rest.length) {
+    const flag = rest.shift();
+    if (flag === "--prompt" && !parsed.prompt) parsed.prompt = true;
+    else {
+      requireSafe(flag === "--account-id" && !parsed.account, usage);
+      parsed.account = rest.shift() ?? "";
+    }
+  }
+  parsed.account ??= defaultAccount;
+  return parsed;
+}
+
+function checked(token, prompt, log) {
+  requireSafe(
+    token,
+    prompt
+      ? "No token entered."
+      : "The clipboard is empty. Copy the token in the dashboard, then run again.",
+  );
+  requireSafe(
+    /^[\w-]{20,200}$/.test(token),
+    "That does not look like a token: got " +
+      token.length +
+      " characters, expected 20-200 letters, digits, _ or -.",
+  );
+  log(
+    "Got a token of " +
+      token.length +
+      " characters ending in \u2026" +
+      token.slice(-4) +
+      " \u2014 verifying",
+  );
+  return token;
+}
+
+async function enroll({ account, prompt }, deps, log) {
+  const { vault, read, clipboard, request } = deps;
+  requireSafe(/^[a-f0-9]{32}$/.test(account), "Invalid account ID");
   log("Check Agents for an existing item");
   const store = await vault(log);
   await store.absent();
-  const account = await read("account ID");
-  requireSafe(/^[a-f0-9]{32}$/.test(account), "Invalid account ID");
-  const token = await read("token");
-  requireSafe(
-    /^[\w-]{20,200}$/.test(token),
-    "That does not look like a token. Paste only the token value.",
-  );
+  const token = checked(prompt ? await read() : clipboard.read(), prompt, log);
   await probe(account, token, log, request);
   log("Create concealed Agents credential");
   await store.absent();
@@ -132,6 +141,14 @@ async function enroll({ vault, read, request }, log) {
     }
     throw error;
   }
+  if (!prompt) {
+    try {
+      clipboard.clear();
+      log("Cleared the clipboard");
+    } catch {
+      log("Stored, but could not clear the clipboard. Copy something else.");
+    }
+  }
 }
 
 export async function login(
@@ -139,25 +156,23 @@ export async function login(
   log = console.log,
   {
     vault = openVault,
-    read = (label) => readHidden(process.stdin, process.stdout, label),
+    read = readHidden,
+    clipboard = windowsClipboard(),
     request = fetch,
   } = {},
 ) {
   try {
-    requireSafe(
-      !args.length || (args.length === 1 && args[0] === "--live"),
-      "Expected login.mjs [--live]",
-    );
-    if (!args.length) {
+    const parsed = options(args);
+    if (!parsed.live) {
       log(
         "Preview only. Create Game Services Cloudflare in the dashboard first (see README.md).",
       );
       log("Account-wide D1 Edit and Workers Scripts Edit only. No expiration.");
       log(templateUrl);
       log(
-        "With --live, refuse an existing Agents item, prompt privately for account ID and token, verify token and staging D1, then store the concealed credential in Agents.",
+        "Copy the token, then run with --live: refuse an existing Agents item, read the token from the clipboard, verify it and staging D1, store the concealed credential in Agents and clear the clipboard. --prompt types it instead.",
       );
-    } else await enroll({ vault, read, request }, log);
+    } else await enroll(parsed, { vault, read, clipboard, request }, log);
     log("OK");
     return 0;
   } catch (e) {

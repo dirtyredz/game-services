@@ -2,11 +2,11 @@ import { execFileSync } from "node:child_process";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PassThrough } from "node:stream";
+import { login, vaultStore } from "../../scripts/cloudflare/login.mjs";
 import {
-  login,
   readHidden,
-  vaultStore,
-} from "../../scripts/cloudflare/login.mjs";
+  windowsClipboard,
+} from "../../scripts/cloudflare/token-input.mjs";
 import { templateUrl } from "../../scripts/cloudflare/token.mjs";
 import { staging } from "../../scripts/cloudflare/targets.mjs";
 
@@ -25,7 +25,13 @@ test("CLI defaults to the offline enrollment plan", () => {
 
 test("preview and malformed enrollment never initialize transports", async () => {
   const touched = () => assert.fail("transport used");
-  for (const args of [[], ["--open"], ["--live", "--live"]]) {
+  for (const args of [
+    [],
+    ["--open"],
+    ["--live", "--live"],
+    ["--prompt"],
+    ["--live", "--account-id"],
+  ]) {
     const output = [];
     const status = await login(args, (line) => output.push(line), {
       vault: touched,
@@ -49,14 +55,17 @@ test("template requests only the two bootstrap permissions", () => {
     { key: "workers_scripts", type: "edit" },
   ]);
 });
-test("pasted token is read without echo and needs a terminal", async () => {
+test("pasted token echoes as stars and needs a terminal", async () => {
   const input = new PassThrough();
   const output = new PassThrough();
   input.isTTY = true;
   const pending = readHidden(input, output);
-  input.write(secret + "\r");
+  input.write("\x16" + secret + "x\x7f\r");
   assert.equal(await pending, secret);
-  assert.doesNotMatch(String(output.read()), /cfat_/);
+  const shown = String(output.read());
+  assert.ok(!shown.includes("cfat_") && !shown.includes("\x16"));
+  assert.equal(shown.split(": ")[1].split("*").length - 1, secret.length + 1);
+  assert.ok(shown.includes("\b \b"));
   await assert.rejects(readHidden(new PassThrough(), output), /interactive/);
 });
 test("vault item uses the SDK's API credential category", async () => {
@@ -91,7 +100,22 @@ test("vault item uses the SDK's API credential category", async () => {
   assert.equal(created.id, "new");
   assert.ok(await created.confirm());
 });
-async function scenario(failure) {
+test("clipboard commands never carry the value", () => {
+  const scripts = [];
+  const clipboard = windowsClipboard((script) => {
+    scripts.push(script);
+    return secret + "\r\n";
+  });
+  assert.equal(clipboard.read(), secret);
+  clipboard.clear();
+  assert.match(scripts.join("\n"), /Get-Clipboard[^]*Clear\(\)/);
+  assert.ok(!scripts.join().includes(secret));
+  const broken = windowsClipboard(() => {
+    throw new Error("no clipboard");
+  });
+  assert.throws(() => broken.read(), /Use --prompt/);
+});
+async function scenario(failure, args = []) {
   const output = [],
     calls = [];
   const base = "https://api.cloudflare.com/client/v4/accounts/" + account;
@@ -116,7 +140,10 @@ async function scenario(failure) {
     return {
       ok: !!result,
       status: result ? 200 : 403,
-      json: async () => ({ success: true, result }),
+      json: async () =>
+        result
+          ? { success: true, result }
+          : { success: false, errors: [{ message: "Bad " + secret }] },
     };
   };
   const vault = async () => ({
@@ -132,17 +159,21 @@ async function scenario(failure) {
     },
     remove: (item) => calls.push("remove " + item),
   });
-  const read = async (label) => {
-    if (label === "account ID")
-      return failure === "invalid account" ? "../" : account;
-    calls.push("read");
+  const value = () => {
+    if (failure === "empty") return "";
     return failure === "garbage" ? "not a token" : secret;
   };
-  const status = await login(["--live"], (line) => output.push(line), {
-    vault,
-    read,
-    request,
-  });
+  const read = async () => (calls.push("typed"), value());
+  const clipboard = {
+    read: () => (calls.push("read"), value()),
+    clear: () => calls.push("clear"),
+  };
+  const id = failure === "invalid account" ? "../" : account;
+  const status = await login(
+    ["--live", "--account-id", id, ...args],
+    (line) => output.push(line),
+    { vault, read, clipboard, request },
+  );
   assert.doesNotMatch(output.join(" "), /cfat_/);
   assert.equal(status, failure ? 1 : 0, failure);
   assert.equal(output.at(-1), failure ? "FAILED" : "OK");
@@ -157,14 +188,17 @@ test("a good token is probed, stored once and limits are stated", async () => {
     "/d1/database/" + staging.uuid,
     "check",
     "write",
+    "clear",
   ]);
+  assert.match(output, /a token of 45 characters ending in \u2026ssss/);
   assert.match(output, /Confirm/);
 });
 test("failed checks never write the vault item", async () => {
   for (const [failure, message] of [
     ["existing item", /Enrollment incomplete/],
-    ["garbage", /does not look like a token/],
-    ["wrong account", /did not accept/],
+    ["empty", /clipboard is empty/],
+    ["garbage", /does not look like a token: got 11 characters/],
+    ["wrong account", /did not accept.*HTTP 403: Bad \[token\]/],
     ["expiring", /Token expires/],
     ["missing D1", /Cannot read the D1 database game-services-staging/],
     ["mismatch", /mismatched D1/],
@@ -175,9 +209,27 @@ test("failed checks never write the vault item", async () => {
   ]) {
     const { calls, output } = await scenario(failure);
     assert.ok(!calls.includes("write"), failure);
+    assert.ok(!calls.includes("clear"), failure);
     assert.match(output, message);
     if (failure === "existing item") assert.ok(!calls.includes("read"));
   }
+});
+test("--prompt types the token and leaves the clipboard alone", async () => {
+  const { calls } = await scenario(undefined, ["--prompt"]);
+  assert.ok(calls.includes("typed"));
+  assert.ok(!calls.includes("read") && !calls.includes("clear"));
+});
+test("the default account is used without --account-id", async () => {
+  const urls = [];
+  await login(["--live"], () => {}, {
+    vault: async () => ({ absent() {} }),
+    clipboard: { read: () => secret },
+    request: async (url) => {
+      urls.push(url);
+      throw new Error("offline");
+    },
+  });
+  assert.match(urls[0], /accounts\/56ef4f4b38de350ea7be124222d200cc\//);
 });
 test("only an unconfirmed new item is removed", async () => {
   assert.ok(!(await scenario("write")).calls.includes("remove new"));
