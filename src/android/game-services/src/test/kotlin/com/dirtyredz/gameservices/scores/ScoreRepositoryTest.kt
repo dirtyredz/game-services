@@ -230,7 +230,8 @@ class ScoreRepositoryTest {
         post = { posts.add(it.player.key to it.score); Best(it.player, it.score) }
         val repo = repository()
         val kim = PlayerName.parse("Kim")!!
-        cache.update { listOf(Best(PlayerName.parse("Remote")!!, 7)) }
+        val remote = PlayerName.parse("Remote")!!
+        cache.update { listOf(Best(remote, 7)) }
         repo.record(ava, 22, 5000L)
         repo.record(kim, 0, 3600L)
         repo.record(ava, 3, 4800L)
@@ -238,7 +239,7 @@ class ScoreRepositoryTest {
         assertEquals(Sharing.Shared, repo.refresh {})
         assertEquals(listOf("ava" to 22, "kim" to 0), posts)
         assertEquals(listOf(Best(ava, 22, recent = true), Best(kim, 0, recent = true),
-            Best(PlayerName.parse("Remote")!!, 7)), shown)
+            Best(remote, 7)), shown)
     }
 
     @Test fun terminalRejectionMatchesReparsedDatabaseRows() = runBlocking {
