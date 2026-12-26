@@ -57,7 +57,7 @@ class AccountClient internal constructor(
     suspend fun submitConsent(): Unit = serialized {
         val policy = consent().fields()
         val previous = storage.read()
-        val cleared = previous - "session" - "policy"
+        val cleared = previous - "session" - "attempts" - "policy"
         storage.write(cleared)
         val token = storage.token ?: run {
             if (policy["saves"] != true) return@serialized
@@ -101,7 +101,7 @@ class AccountClient internal constructor(
     }
 
     private suspend fun authenticate(path: String, body: Fields) = serialized {
-        val state = storage.read()
+        val state = storage.read() - "attempts"
         val token = eligible(state)
         storage.write(state - "session")
         val session = api.request("/v3/$path", token, null, body)
@@ -126,6 +126,20 @@ class AccountClient internal constructor(
     }
 
     internal inner class Operation(private var state: Fields, private var session: Fields) {
+        fun requireWorld() {
+            if (game != "star-sling" || state["policy"].fields()["world"] != true)
+                throw AccountUnavailable()
+            eligible(state)
+        }
+
+        val seconds get() = now()
+        val attempts get() = state["attempts"]?.fields() ?: emptyMap()
+
+        fun updateAttempts(entries: Fields) {
+            state = if (entries.isEmpty()) state - "attempts" else state + ("attempts" to entries)
+            storage.write(state)
+        }
+
         val child get() = state["policy"].fields()["age"] == "under13"
         private val account = session.string("account")
         private val accounts get() = state["accounts"]?.fields() ?: emptyMap()
@@ -138,14 +152,14 @@ class AccountClient internal constructor(
         }
 
         fun clear() {
-            state = state - "session"
+            state = state - "session" - "attempts"
             storage.write(state)
         }
 
         fun refresh() {
             val token = eligible(state)
             // A consumed refresh must never be replayed after a crash or lost reply.
-            clear()
+            storage.write(state - "session" - "attempts")
             if (session.number("refreshUntil") <= now()) throw RecoveryRequired()
             val replacement = api.request("/v3/auth/refresh", token, null,
                 mapOf("refresh" to session.string("refresh")))
