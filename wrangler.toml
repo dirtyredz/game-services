@@ -16,3 +16,17 @@ crons = ["*/5 * * * *"]
 [vars]
 BOARD_SHARING = "off"
 WORLD = "off"
+
+[env.staging]
+name = "game-services-staging"
+workers_dev = true
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "game-services-staging"
+database_id = "bb9717e2-ac5e-4953-ba15-1fa996a92941"
+migrations_dir = "db/migrations"
+
+[env.staging.vars]
+BOARD_SHARING = "off"
+WORLD = "off"

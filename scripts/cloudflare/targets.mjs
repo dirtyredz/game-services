@@ -17,7 +17,7 @@ export const live = Object.freeze({
 });
 export const staging = Object.freeze({
   name: "game-services-staging",
-  uuid: "00000000-0000-0000-0000-000000000001",
+  uuid: "bb9717e2-ac5e-4953-ba15-1fa996a92941",
   host: "staging.invalid",
 });
 // Worker settings shared by the generated config, the upload and its checks.
@@ -68,11 +68,30 @@ migrations_dir = "db/migrations"
 crons = ["${settings.cron}"]
 ${sharing ? '\n[vars]\nBOARD_SHARING = "' + sharing + '"\nWORLD = "off"\n' : ""}`;
 }
+// The committed `--env staging` block, for plain Wrangler deploys to workers.dev.
+function stagingEnvironment() {
+  return `
+[env.staging]
+name = "${staging.name}"
+workers_dev = ${settings.workersDev(staging)}
+
+[[env.staging.d1_databases]]
+binding = "${settings.binding}"
+database_name = "${staging.name}"
+database_id = "${staging.uuid}"
+migrations_dir = "db/migrations"
+
+[env.staging.vars]
+BOARD_SHARING = "off"
+WORLD = "off"
+`;
+}
 export function checkConfig(
   value = readFileSync(join(root, "wrangler.toml"), "utf8"),
 ) {
   requireSafe(
-    value.replaceAll("\r\n", "\n") === config(live, "off"),
+    value.replaceAll("\r\n", "\n") ===
+      config(live, "off") + stagingEnvironment(),
     "Unexpected wrangler.toml",
   );
 }

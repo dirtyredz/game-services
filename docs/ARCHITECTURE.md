@@ -25,4 +25,4 @@ Migration 0009 separates World entries from saves. An issued attempt records gam
 
 Operators review `world_reports` against `world_entries` by game and target profile. With a trusted D1 binding, call `moderateWorld(db, game, profile, alias, action)` in `scripts/cloudflare/world.mjs`. Both actions require the reviewed alias still to match and clear attempts and reports against the entry. `reset` hides the score until a different alias is chosen. `remove` clears the score and suspends that profile. No public route grants operator powers.
 
-`wrangler.toml` keeps `BOARD_SHARING` off. The Cloudflare runner builds previews from committed Worker and SQL blobs. Its CLI has no remote transport or enrollment authority.
+`wrangler.toml` keeps `BOARD_SHARING` and `WORLD` off. Its `[env.staging]` block names the `game-services-staging` Worker and D1 on workers.dev. The Cloudflare runner builds previews from committed Worker and SQL blobs. Its CLI has no remote transport or enrollment authority.
