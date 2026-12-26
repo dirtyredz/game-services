@@ -1,0 +1,64 @@
+# game-services lead handoff, 2026-12-26
+
+You are the project lead for game-services. Report to Skippy (`report_to_skippy` / `ask_skippy`), not the owner. Times below are US Central.
+
+## State through S5
+
+- All server and headless Android work through S5 is on `work/dk-abdc877c/sintegrate`, tip `d059815` (worktree `C:\Users\dirty\projects\.worktrees\game-services\integrate`). Not on `main`, not pushed.
+- Server: Star Sling Worker and migrations imported from `c3f9ea4`, `/v3` accounts/recovery/deletion, World (off by default), public deletion page. `docs/API.md`.
+- Android library: family/age/name (ported from `465c554`, star-sling's child-name branch, not on its main: re-pin to what ships), account client, World client. `docs/ADOPTION.md`. No screens (owner ruling).
+- Migration 0007 is reserved for child names; ours start at 0008.
+- Math Hyperdrive (S6) not started: its own plan under `dk-1d117372`.
+
+## Checks
+
+- Local fast gate at `c7ee599`: 95/95, typecheck, lint, format, unused clean. `d059815` changes only a Docket rank.
+- Android `fastCheck` on Folkvangr: 62 tests, 0 failed, debug AAR built, at `310451a` (`src/android` unchanged since). Route: git bundle, scp to `C:\ci\validator\game-services`, Gradle with the SDK under `C:\Tools\family-hq-ci`, delete the folder after. Never local Gradle.
+- ANU setup works since anu-mcp 0.7.26, but a sync takes about 4 min: run one at a time and do not cancel. `anu.commands.json` must be in the main checkout for `fastCheck` to be listed (done, `d451cfb`).
+
+## Review
+
+- Skippy approved the lenses, then sign-off once Android compiled.
+- Lenses (four, on `f2b5b3b`): one P1 (family and account clients could register two installations), fixed in `310451a` with `SharedInstallationTest`; P2s fixed except one cosmetic test-directory note. Reports: `.tmp/report-*.md`.
+- Sign-off: started about 5:55 PM, report at `.tmp/signoff2-report.md`, prompt `.tmp/signoff2-prompt.md`. See "Sign-off result" below.
+- After PASS: `node ~/.claude/hooks/structure/gate-cli.js clear <root>` (standalone), merge integrate into `main` (main has the handoff commit and `d451cfb`), push `main`. Remote: `github.com/dirtyredz/game-services`, **public**; `origin/main` is at `2df91a5`. Skippy approved pushes earlier ("Push main"; "no push without" the compile).
+
+## Staging
+
+- D1 `game-services-staging`, `database_id bb9717e2-ac5e-4953-ba15-1fa996a92941` (Skippy created it). Migrations 0001-0006, 0008, 0009 applied; migrations unchanged since.
+- Worker deploy pending the new token: the Star Sling token cannot create `game-services-staging`. Then `npx wrangler deploy --env staging` from the integrated tree (`dk-6a01353d`). `BOARD_SHARING=off`, `WORLD=off`, no Google audiences there.
+- `scripts/cloudflare/run.mjs` still refuses remote operations. Never touch Star Sling live or staging resources.
+
+## Token enrollment
+
+- Fixed in `87f5e35`: token read from the clipboard, account ID defaulted, `--prompt` fallback, errors say why. Gate 94/94 on that branch, dry run OK.
+- Owner step sent to Skippy to repost (paste the command without Enter, copy or Roll the token, press Enter): `node C:\Users\dirty\projects\.worktrees\game-services\token-enroll\scripts\cloudflare\login.mjs --live`
+- **Keep the `token-enroll` worktree until the owner has run it.** Vault item: Agents / "Game Services Cloudflare". `onepassword-vault` tools are now loaded in the lead's conversation.
+- `dk-86386f99`: narrow the token's Workers Scripts Edit to the two game-services Workers after the first deploy.
+
+## Waiting on
+
+- **S1 live cutover:** Skippy's Star Sling release-1 signal. Family preservation baseline is measured before it (plan, Validation).
+- **Owner, unanswered (defaults in force):** family board membership is per game with explicit join; under-13 devices may hold a recoverable account within the closed family only, never World.
+- Before real players: privacy/consent/SDK review, World word-catalogue review, deletion-request ownership check and backup retention.
+- A full-repo structure review has never run (session-start hook asks; not requested).
+
+## Branches (all local, all fully contained in `sintegrate`)
+
+| Branch | Tip | Worktree | State |
+|---|---|---|---|
+| `work/dk-abdc877c/sintegrate` | `d059815` | `integrate` | in flight (lead): sign-off, then merge and push |
+| `work/dk-3051f6d2/sskeleton` | `407f8bb` | `skeleton` | landed in sintegrate |
+| `work/dk-abdc877c/sworker` | `3214937` | `worker-import` | landed in sintegrate |
+| `work/dk-4f990791/sapi` | `fbcd79f` | `accounts-api` | landed in sintegrate |
+| `work/dk-a9f89d80/sworld` | `eff2567` | `world-api` | landed in sintegrate |
+| `work/dk-abdc877c/sandroid` | `996707d` | `android-family` | landed in sintegrate |
+| `work/dk-abdc877c/sclient` | `73cc99e` | `android-accounts` | landed in sintegrate |
+| `work/dk-abdc877c/sworldclient` | `3dbdb70` | `android-world` | landed in sintegrate |
+| `work/dk-abdc877c/senroll` | `87f5e35` | `token-enroll` (keep, see above) | landed in sintegrate |
+
+Once sintegrate is on `main`, remove the other worktrees and merged branches.
+
+## Sign-off result
+
+Pending when written.
