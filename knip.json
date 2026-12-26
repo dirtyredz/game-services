@@ -3,6 +3,7 @@
   "ignoreExportsUsedInFile": true,
   "entry": [
     "tests/worker/*.test.ts",
+    "tests/worker/accounts/*.test.ts",
     "tests/cloudflare/*.test.mjs",
     "scripts/cloudflare/{run,login,rehearse}.mjs"
   ],

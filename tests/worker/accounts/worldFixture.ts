@@ -15,8 +15,7 @@ export async function ranked(t: test.TestContext) {
   const { profile } = await service.call("profiles/attach", player);
   const { alias } = await service.call("world/enroll", { profile, ...choice });
   const start = async (startLevel = 1, status = 200) =>
-    (await service.call("world/attempt", { profile, startLevel }, status))
-      .attempt;
+    (await service.call("world/attempt", { profile, startLevel }, status)).attempt;
   const run = async (score = 30, durationMs = 2500, startLevel = 1) => {
     const attempt = await start(startLevel);
     t.mock.timers.tick(durationMs);

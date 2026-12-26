@@ -35,10 +35,7 @@ test("preview and explicit teen enrollment use only unique word IDs and approved
   await call("auth/recover", { key });
   const { profile } = await call("profiles/attach", player);
   const random = await call("world/preview");
-  assert.equal(
-    (await call("world/preview", random.choice)).alias,
-    random.alias,
-  );
+  assert.equal((await call("world/preview", random.choice)).alias, random.alias);
   await call("world/standings", { profile }, 403);
   await call("world/preview", { name: "private" }, 422);
   for (const invalid of [
@@ -51,10 +48,7 @@ test("preview and explicit teen enrollment use only unique word IDs and approved
   ]) {
     await call("world/enroll", { profile, ...choice, ...invalid }, 422);
   }
-  assert.equal(
-    (await call("world/enroll", { profile, ...choice })).alias,
-    "Amber Comet 007",
-  );
+  assert.equal((await call("world/enroll", { profile, ...choice })).alias, "Amber Comet 007");
   assert.deepEqual(await call("world/standings", { profile }), {
     top: [],
     own: null,
@@ -73,43 +67,35 @@ const routes = {
   account: "accounts/delete",
 };
 for (const [scope, route] of Object.entries(routes)) {
-  test(
-    scope + " deletion removes World data with the switch off",
-    async (t) => {
-      const { call, config, sql, profile, run, env, alias } = await ranked(t);
-      await call("world/submit", await run());
-      const other = await install(env.DB);
-      other.config.WORLD = "on";
-      await other.create();
-      const reporter = (await other.call("profiles/attach", player)).profile;
-      await other.call("world/enroll", {
-        ...choice,
-        profile: reporter,
-        color: 1,
-      });
-      await other.call("world/report", {
-        profile: reporter,
-        target: alias,
-        reason: "alias",
-      });
-      config.WORLD = "off";
-      await call("world/standings", { profile }, 503);
-      await call(route, { confirm: scope, profile });
-      assert.deepEqual(
-        await other.call("world/standings", { profile: reporter }),
-        { top: [], own: null },
-      );
-      assert.equal(
-        sql
-          .prepare("SELECT count(*) n FROM world_entries WHERE profile=?")
-          .get(profile)?.n,
-        0,
-      );
-      for (const table of ["world_attempts", "world_reports"])
-        assert.equal(
-          sql.prepare("SELECT count(*) n FROM " + table).get()?.n,
-          0,
-        );
-    },
-  );
+  test(scope + " deletion removes World data with the switch off", async (t) => {
+    const { call, config, sql, profile, run, env, alias } = await ranked(t);
+    await call("world/submit", await run());
+    const other = await install(env.DB);
+    other.config.WORLD = "on";
+    await other.create();
+    const reporter = (await other.call("profiles/attach", player)).profile;
+    await other.call("world/enroll", {
+      ...choice,
+      profile: reporter,
+      color: 1,
+    });
+    await other.call("world/report", {
+      profile: reporter,
+      target: alias,
+      reason: "alias",
+    });
+    config.WORLD = "off";
+    await call("world/standings", { profile }, 503);
+    await call(route, { confirm: scope, profile });
+    assert.deepEqual(await other.call("world/standings", { profile: reporter }), {
+      top: [],
+      own: null,
+    });
+    assert.equal(
+      sql.prepare("SELECT count(*) n FROM world_entries WHERE profile=?").get(profile)?.n,
+      0,
+    );
+    for (const table of ["world_attempts", "world_reports"])
+      assert.equal(sql.prepare("SELECT count(*) n FROM " + table).get()?.n, 0);
+  });
 }

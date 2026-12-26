@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker from "../../src/worker/index.ts";
+import worker from "../../../src/worker/index.ts";
 import { adult, install, player, setup } from "./accountFixture.ts";
 
 test("game participation requires deliberate enrollment and erases separately from shared identity", async (t) => {
@@ -10,10 +10,7 @@ test("game participation requires deliberate enrollment and erases separately fr
   const math = await install(env.DB, "math-hyperdrive");
   await math.call("eligibility", adult, 401, "", "star-sling");
   await math.call("eligibility", adult);
-  assert.equal(
-    (await math.call("auth/recover", { key }, 409)).error,
-    "enrollment_required",
-  );
+  assert.equal((await math.call("auth/recover", { key }, 409)).error, "enrollment_required");
   await math.call("accounts/enroll", { key });
   assert.deepEqual((await math.call("profiles")).profiles, []);
   await math.call("profiles/attach", { ...player, best: 6, progress: 4 });
@@ -40,11 +37,7 @@ test("game participation requires deliberate enrollment and erases separately fr
     "acknowledgements",
     "installations",
   ])
-    assert.equal(
-      sql.prepare("SELECT count(*) n FROM " + table).get()?.n,
-      0,
-      table,
-    );
+    assert.equal(sql.prepare("SELECT count(*) n FROM " + table).get()?.n, 0, table);
 });
 
 test("deleting creator keeps the board and unrelated members, erases explicitly linked scores and pictures", async (t) => {
@@ -57,17 +50,9 @@ test("deleting creator keeps the board and unrelated members, erases explicitly 
   await call("profiles/publish", { profile });
   sql.exec("INSERT INTO board_scores VALUES(4,'comet','Comet',65)");
   await call("accounts/delete", { confirm: "account" });
+  assert.equal(sql.prepare("SELECT owner_device FROM boards WHERE id=4").get()?.owner_device, null);
   assert.equal(
-    sql.prepare("SELECT owner_device FROM boards WHERE id=4").get()
-      ?.owner_device,
-    null,
-  );
-  assert.equal(
-    sql
-      .prepare(
-        "SELECT count(*) n FROM board_members WHERE board=4 AND device_id=1",
-      )
-      .get()?.n,
+    sql.prepare("SELECT count(*) n FROM board_members WHERE board=4 AND device_id=1").get()?.n,
     1,
   );
   assert.deepEqual(
@@ -88,10 +73,7 @@ test("public deletion requests and lost-credential help collect no credentials a
   for (const path of ["/delete-account", "/recovery-help"]) {
     const page = await worker.fetch(new Request(origin + path), env);
     assert.match(await page.text(), /Star Sling and Math Hyperdrive/);
-    assert.match(
-      page.headers.get("content-security-policy")!,
-      /frame-ancestors 'none'/,
-    );
+    assert.match(page.headers.get("content-security-policy")!, /frame-ancestors 'none'/);
     const post = (method: string, source = origin) =>
       worker.fetch(
         new Request(origin + path, {
@@ -106,18 +88,13 @@ test("public deletion requests and lost-credential help collect no credentials a
       );
     assert.equal((await post("key", "https://other.invalid")).status, 403);
     assert.equal((await post("key&key=sentinel")).status, 400);
-    for (const method of path === "/delete-account"
-      ? ["key", "google"]
-      : ["lost"]) {
+    for (const method of path === "/delete-account" ? ["key", "google"] : ["lost"]) {
       const confirmation = await post(method);
       assert.equal(confirmation.status, 202);
       assert.match(await confirmation.text(), /Request received/);
     }
   }
-  assert.equal(
-    sql.prepare("SELECT count(*) n FROM support_requests").get()?.n,
-    3,
-  );
+  assert.equal(sql.prepare("SELECT count(*) n FROM support_requests").get()?.n, 3);
   assert.equal(sql.prepare("SELECT count(*) n FROM accounts").get()?.n, 1);
   t.mock.timers.tick(31 * 86400000);
   await worker.scheduled({} as ScheduledController, env);

@@ -1,4 +1,4 @@
-import { allowed, hash } from "./access.ts";
+import { allowed, hash } from "../access.ts";
 import { gameId } from "./eligibility.ts";
 
 function page(content: string, status = 200) {
@@ -24,9 +24,7 @@ function page(content: string, status = 200) {
 
 export async function support(request: Request, db: D1Database, url: URL) {
   const deletion = url.pathname === "/delete-account";
-  const heading = deletion
-    ? "Request shared account deletion"
-    : "Account recovery help";
+  const heading = deletion ? "Request shared account deletion" : "Account recovery help";
   if (request.method === "GET")
     return page(`<h1>${heading}</h1>
  <p>Star Sling and Math Hyperdrive share account recovery. Never send a password, token or recovery key.</p>
@@ -44,18 +42,14 @@ export async function support(request: Request, db: D1Database, url: URL) {
   if (request.method !== "POST") return page("Method unavailable", 405);
   if (
     request.headers.get("Origin") !== url.origin ||
-    request.headers.get("Content-Type")?.split(";")[0] !==
-      "application/x-www-form-urlencoded"
+    request.headers.get("Content-Type")?.split(";")[0] !== "application/x-www-form-urlencoded"
   )
     return page("Use the original request form", 403);
   const minute = Math.floor(Date.now() / 60000);
   if (
     !(await allowed(
       db,
-      "help:" +
-        (await hash(
-          minute + ":" + (request.headers.get("CF-Connecting-IP") ?? "local"),
-        )),
+      "help:" + (await hash(minute + ":" + (request.headers.get("CF-Connecting-IP") ?? "local"))),
       minute,
       5,
     ))
@@ -76,12 +70,7 @@ export async function support(request: Request, db: D1Database, url: URL) {
   const form = new URLSearchParams(text);
   const game = gameId(form.get("game")),
     method = form.get("method");
-  if (
-    !game ||
-    !method ||
-    !["key", "google", "lost"].includes(method) ||
-    form.size !== 2
-  )
+  if (!game || !method || !["key", "google", "lost"].includes(method) || form.size !== 2)
     return page("Invalid form", 400);
   const reference = crypto.randomUUID();
   await db

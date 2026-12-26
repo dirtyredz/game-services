@@ -3,6 +3,8 @@ package com.dirtyredz.gameservices.accounts
 import android.content.Context
 import com.dirtyredz.gameservices.GameServicesConfig
 import com.dirtyredz.gameservices.sharing.DeviceAge
+import com.dirtyredz.gameservices.sharing.InstallationStorage
+import com.dirtyredz.gameservices.sharing.credential
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -39,14 +41,19 @@ class AccountClient internal constructor(
     private val storage: AccountStorage,
     private val api: AccountApi,
     private val consent: () -> Consent,
-    private val now: () -> Long = { System.currentTimeMillis() / 1000 }
+    private val now: () -> Long = { System.currentTimeMillis() / 1000 },
+    private val installation: InstallationStorage = storage
 ) {
     companion object {
-        fun open(context: Context, config: GameServicesConfig, base: String, consent: () -> Consent): AccountClient {
+        /** [installation] is the FamilyStorage given to SharingSession. Required for Star Sling. */
+        fun open(context: Context, config: GameServicesConfig, base: String,
+            installation: InstallationStorage? = null, consent: () -> Consent): AccountClient {
             val game = config.gameId
             require(game == "star-sling" || game == "math-hyperdrive")
-            return AccountClient(game, CredentialStore(context.applicationContext, game),
-                AccountHttp(base, game), consent)
+            require(game != "star-sling" || installation != null)
+            val storage = CredentialStore(context.applicationContext, game)
+            return AccountClient(game, storage, AccountHttp(base, game), consent,
+                installation = installation ?: storage)
         }
     }
 
@@ -59,9 +66,9 @@ class AccountClient internal constructor(
         val previous = storage.read()
         val cleared = previous - "session" - "attempts" - "policy"
         storage.write(cleared)
-        val token = storage.token ?: run {
-            if (policy["saves"] != true) return@serialized
-            api.request("/v1/devices", null, null, null).string("token").also(storage::register)
+        if (installation.token == null && policy["saves"] != true) return@serialized
+        val token = installation.credential {
+            api.request("/v1/devices", null, null, null).string("token")
         }
         if (policy != consent().fields()) throw AccountUnavailable()
         val effective = api.request("/v3/eligibility", token, null, policy)
@@ -71,7 +78,7 @@ class AccountClient internal constructor(
 
     private fun eligible(state: Fields): String {
         val policy = consent().fields()
-        val token = storage.token
+        val token = installation.token
         if (policy["saves"] != true || policy != state["policy"] ||
             token == null || state["device"] != token) throw AccountUnavailable()
         return token

@@ -9,7 +9,7 @@
     "check:unused": "knip",
     "migrate:local": "wrangler d1 migrations apply game-services-local --local",
     "deploy": "node scripts/cloudflare/deploy.mjs",
-    "test:fast": "node --experimental-strip-types --test tests/worker/*.test.ts tests/cloudflare/*.test.mjs",
+    "test:fast": "node --experimental-strip-types --test tests/worker/*.test.ts tests/worker/accounts/*.test.ts tests/cloudflare/*.test.mjs",
     "lint:fix": "oxlint --fix",
     "format": "prettier --write ."
   },

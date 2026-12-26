@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
+import com.dirtyredz.gameservices.sharing.InstallationStorage
 import org.json.JSONObject
 import java.io.File
 import java.io.FileNotFoundException
@@ -13,9 +14,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-internal interface AccountStorage {
-    val token: String?
-    fun register(value: String)
+internal interface AccountStorage : InstallationStorage {
     fun read(): Fields
     fun write(state: Fields)
 }

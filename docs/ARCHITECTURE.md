@@ -15,7 +15,9 @@ Migration 0008 adds game-bound installation consent, shared credentials and expl
 
 Android's AccountClient serializes session changes and requests. Each AccountSession
 checks the installation, live consent and session ID. Keystore keys protect atomic
-files in noBackupFilesDir. Star Sling shares its installation bearer with Family.
+files in noBackupFilesDir. Star Sling passes its
+`FamilyStorage` to the account client, so both use one `InstallationStorage` bearer.
+One locked registrar reads, registers and persists it.
 Pending payloads and receipts are scoped by game, account and local player.
 Recovery fetches the complete roster. The game owns application of restored progress.
 
@@ -25,7 +27,7 @@ file holds issued and completed attempts for this session across access refresh.
 Only a matching receipt clears a successful submission. The client checks fresh
 World status before issuing a start and never stores a standings page.
 
-For v3, resolve eligibility before the session. Protected batches check the installation revision and active token again inside D1. A failed named CHECK rolls back the batch. Save receipts commit with the profile revision. Erasure follows only explicit profile-to-board links, then removes dependent records before their parents. The scheduled handler also expires proofs, credentials and public request references. See [the game API](API.md).
+For v3, resolve eligibility before the session. Protected batches check the installation revision and active token again inside D1. A failed named CHECK rolls back the batch. Save receipts commit with the profile revision. Erasure follows only explicit profile-to-board links, then removes dependent records before their parents. The scheduled handler also expires proofs, credentials, public request references and save receipts older than 30 days (attach receipts stay). See [the game API](API.md).
 
 Migration 0009 separates World entries from saves. An issued attempt records game, profile, session, device, rules, start and expiry. D1 checks the binding and elapsed time in the batch that commits the maximum and receipt. Scheduled cleanup removes expired attempts. The ranking index orders visible bests descending and aliases ascending. Own rank counts strictly better scores in that game plus one.
 

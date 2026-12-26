@@ -1,5 +1,6 @@
 import { namedBody, publish, scoreSource, type Member } from "./names.ts";
 import { memberSql } from "./boards.ts";
+import { validCarried, validTotal } from "./starSlingRules.ts";
 // v0.1.1 posts unversioned scores after a full flight.
 function minimumMsV011(score: number) {
   if (!score) return 3600;
@@ -22,28 +23,6 @@ function minimumMsTimed(score: number, version: 3 | 4) {
   return Math.floor(swing + ((distance - radius - 145) * 3600) / 4200);
 }
 
-// Timings 5 and 6: the shared ceiling, and 2500 ms per stack actually played.
-function validTotal(score: number, duration: number, carried = 0) {
-  return score <= 9999 && duration >= Math.floor((score - carried) / 30) * 2500;
-}
-
-// Timing 6 (v0.1.5) may start above level 1; only levels played take time.
-export function validCarried(
-  score: number,
-  duration: number,
-  startLevel: unknown,
-) {
-  if (typeof startLevel !== "number" || !Number.isInteger(startLevel))
-    return false;
-  const carried = 30 * (startLevel - 1);
-  return (
-    startLevel >= 1 &&
-    startLevel <= 334 &&
-    score >= carried &&
-    validTotal(score, duration, carried)
-  );
-}
-
 export const shots = {
   path: "/v2/scores",
   valid(
@@ -55,6 +34,7 @@ export const shots = {
   ) {
     if (typeof duration !== "number" || !Number.isSafeInteger(duration))
       return false;
+    // Timing 6 (v0.1.5) may start above level 1.
     if (version === 6)
       return fields === 5 && validCarried(score, duration, startLevel);
     if (version === 5) return fields === 4 && validTotal(score, duration);

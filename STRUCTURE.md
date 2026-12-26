@@ -5,12 +5,29 @@ See `docs/`. Work items: Docket (`dk`, see AGENTS.md).
 
 ## Layout
 
+```text
+src/
+  worker/            entry and Family (v2)
+    accounts/        account API (v3)
+    world/           World standings
+  android/game-services/
+tests/
+  worker/            Family tests
+    accounts/        account and World tests
+  cloudflare/
+db/migrations/
+scripts/cloudflare/  scripts/owner/
+docs/
+```
+
 - `src/worker/index.ts` is the Worker entry. Root `package.json` and `tsconfig.json` cover it
   and the Node tests in `tests/worker/`.
-- In `src/worker/`, `accounts.ts` routes v3. `eligibility.ts` and `sessions.ts` enforce
-  installation and account scope. `credentials.ts` and `google.ts` handle proofs.
-  `saves.ts` and `progress.ts` own profiles and game rules. `erasure.ts` owns deletion
-  and `support.ts` serves public request forms. `world/` owns opt-in, aliases, ranked attempts and standings. See `docs/API.md`.
+- In `src/worker/`, `accounts/` owns v3: `accounts.ts` routes it, `eligibility.ts` and `sessions.ts`
+  enforce installation and account scope, `credentials.ts` and `google.ts` handle proofs, `saves.ts`
+  and `progress.ts` own profiles, `erasure.ts` owns deletion and `support.ts` serves public request
+  forms. Its tests are in `tests/worker/accounts/`. `world/` owns opt-in, aliases, ranked attempts and
+  standings. The files beside them serve v2 Family; `pictures.ts` also publishes account profiles to a
+  roster. `starSlingRules.ts` is the one definition of score and level rules. See `docs/API.md`.
 - `src/android/` is a standalone Gradle build. Its `game-services/` module holds the headless
   Kotlin library in `src/main/kotlin/` and JVM tests in `src/test/kotlin/`.
   Under `com.dirtyredz.gameservices`, `sharing/` owns installation, membership, the

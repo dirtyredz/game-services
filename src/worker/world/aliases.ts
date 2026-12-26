@@ -1,4 +1,4 @@
-import type { Body } from "../eligibility.ts";
+import type { Body } from "../accounts/eligibility.ts";
 
 const colors = [
   "Amber",

@@ -16,16 +16,10 @@ export type Eligible = Installation & {
 };
 export type Body = Record<string, unknown>;
 
-export function check(
-  { db, game }: Installation,
-  condition: string,
-  ...args: (string | number)[]
-) {
+export function check({ db, game }: Installation, condition: string, ...args: (string | number)[]) {
   return [
     db
-      .prepare(
-        "INSERT INTO account_checks VALUES (?, EXISTS (" + condition + "))",
-      )
+      .prepare("INSERT INTO account_checks VALUES (?, EXISTS (" + condition + "))")
       .bind(game, ...args),
     db.prepare("DELETE FROM account_checks WHERE game=?").bind(game),
   ];
@@ -52,24 +46,14 @@ export async function consent(ctx: Installation, body: Body) {
  ON CONFLICT(device) DO UPDATE SET age=excluded.age,policy=excluded.policy,saves=excluded.saves,
  world=excluded.world,revision=excluded.revision`,
       )
-      .bind(
-        device,
-        game,
-        age,
-        policy,
-        +enabled,
-        +competition,
-        crypto.randomUUID(),
-      ),
+      .bind(device, game, age, policy, +enabled, +competition, crypto.randomUUID()),
     db.prepare("DELETE FROM challenges WHERE device=?").bind(device),
     db.prepare("DELETE FROM sessions WHERE device=?").bind(device),
   ]);
   return { age, policy, saves: enabled, world: competition };
 }
 
-export async function eligibility(
-  ctx: Installation,
-): Promise<Eligible | undefined> {
+export async function eligibility(ctx: Installation): Promise<Eligible | undefined> {
   const row = await ctx.db
     .prepare(
       `SELECT age,world,revision FROM installations i JOIN devices d ON d.id=i.device
@@ -77,8 +61,7 @@ export async function eligibility(
     )
     .bind(ctx.device, ctx.game)
     .first<{ age: string; world: number; revision: string }>();
-  if (row)
-    return { ...ctx, ...row, world: row.age !== "under13" && row.world === 1 };
+  if (row) return { ...ctx, ...row, world: row.age !== "under13" && row.world === 1 };
 }
 
 export function stillEligible(ctx: Eligible) {

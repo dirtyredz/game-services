@@ -20,4 +20,6 @@ kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 dependencies {
     api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
     testImplementation("junit:junit:4.13.2")
+    // Unit tests otherwise get the throwing org.json stubs from android.jar.
+    testImplementation("org.json:json:20240303")
 }

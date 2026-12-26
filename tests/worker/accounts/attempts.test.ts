@@ -1,4 +1,4 @@
-import worker from "../../src/worker/index.ts";
+import worker from "../../../src/worker/index.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { adult, install, player } from "./accountFixture.ts";
@@ -46,9 +46,7 @@ test("elapsed time, immutable identity, exact retries after improvement and expi
   await call("world/submit", { ...turn, score: 31 }, 409);
   await call("world/submit", { ...turn, durationMs: 2501 }, 409);
   assert.equal(
-    sql
-      .prepare("SELECT count(*) n FROM world_attempts WHERE score IS NOT NULL")
-      .get()?.n,
+    sql.prepare("SELECT count(*) n FROM world_attempts WHERE score IS NOT NULL").get()?.n,
     2,
   );
   const { refresh } = await call("auth/recover", { key });
@@ -57,10 +55,7 @@ test("elapsed time, immutable identity, exact retries after improvement and expi
   await call("auth/refresh", { refresh });
   await call("world/submit", late, 409);
   await worker.scheduled({} as ScheduledController, env);
-  assert.equal(
-    sql.prepare("SELECT count(*) n FROM world_attempts").get()?.n,
-    0,
-  );
+  assert.equal(sql.prepare("SELECT count(*) n FROM world_attempts").get()?.n, 0);
   assert.equal((await call("world/status", { profile })).best, 60);
 });
 

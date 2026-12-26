@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { unstable_splitSqlQuery as splitSql } from "wrangler";
+import worker from "../../../src/worker/index.ts";
 import { adult, install, player, setup } from "./accountFixture.ts";
 
 test("local D1 restores every acknowledged player, replays receipts and serializes conflicting edits", async (t) => {
@@ -19,9 +20,7 @@ test("local D1 restores every acknowledged player, replays receipts and serializ
   const DB = (await mf.getD1Database("DB")) as unknown as D1Database;
   for (const name of readdirSync("db/migrations").sort()) {
     await DB.batch(
-      splitSql(readFileSync("db/migrations/" + name, "utf8")).map((sql) =>
-        DB.prepare(sql),
-      ),
+      splitSql(readFileSync("db/migrations/" + name, "utf8")).map((sql) => DB.prepare(sql)),
     );
   }
   const { create, call } = await install(DB);
@@ -62,9 +61,7 @@ test("local D1 restores every acknowledged player, replays receipts and serializ
   const conflict = outcomes.find((o) => o.status === "rejected");
   assert.match(String(conflict?.reason), /status 409/);
   assert.deepEqual(await call("saves", { ...edit, operation: "edit" }), ack);
-  const saved = (await call("profiles")).profiles.find(
-    (p) => p.id === one.profile,
-  );
+  const saved = (await call("profiles")).profiles.find((p) => p.id === one.profile);
   assert.equal(saved?.revision, 3);
   assert.equal(saved?.best, 92);
   await call("saves", { ...edit, best: 10000, operation: "over" }, 422);
@@ -83,11 +80,7 @@ test("same spelling cannot acquire personal saves or pre-existing board entries"
   const other = await install(env.DB);
   await other.create();
   await other.call("profiles/attach", player);
-  await other.call(
-    "saves",
-    { ...player, profile, revision: 1, operation: "claim" },
-    404,
-  );
+  await other.call("saves", { ...player, profile, revision: 1, operation: "claim" }, 404);
   await other.call("profiles/delete", { profile, confirm: "profile" }, 409);
   sql.exec(
     "INSERT INTO board_members VALUES(2,0,1); INSERT INTO shot_scores VALUES('comet','Comet',33)",
@@ -95,8 +88,29 @@ test("same spelling cannot acquire personal saves or pre-existing board entries"
   await call("profiles/publish", { profile }, 409);
   await call("profiles/delete", { profile, confirm: "profile" });
   assert.equal(
-    sql.prepare("SELECT score FROM shot_scores WHERE canonical='comet'").get()
-      ?.score,
+    sql.prepare("SELECT score FROM shot_scores WHERE canonical='comet'").get()?.score,
     33,
   );
+});
+
+test("save receipts expire after 30 days without letting old operations overwrite", async (t) => {
+  const { call, create, env, sql } = await setup(t);
+  const { key } = await create();
+  const first = await call("profiles/attach", player);
+  const edit = { ...player, profile: first.profile, best: 90, revision: 1 };
+  await call("saves", { ...edit, operation: "old" });
+  await call("saves", { ...edit, best: 120, revision: 2, operation: "new" });
+  const count = () => sql.prepare("SELECT count(*) n FROM acknowledgements").get()?.n;
+  t.mock.timers.tick(30 * 86400 * 1000 - 1000);
+  await worker.scheduled({} as ScheduledController, env);
+  assert.equal(count(), 3);
+  t.mock.timers.tick(1000);
+  await worker.scheduled({} as ScheduledController, env);
+  assert.equal(count(), 1);
+  await call("auth/recover", { key });
+  await call("saves", { ...edit, operation: "old" }, 409);
+  assert.deepEqual(await call("profiles/attach", player), first);
+  const [saved] = (await call("profiles")).profiles;
+  assert.equal(saved.best, 120);
+  assert.equal(saved.revision, 3);
 });

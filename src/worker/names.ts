@@ -59,6 +59,16 @@ export function activeNames(board: number) {
   );
 }
 
+const rosterLimit = 32;
+const removedSql = "SELECT 1 FROM removed_names WHERE board=? AND canonical=?";
+
+/** True when the roster can take a new name. Binds key, board, key. */
+export function openNameSql(board: number) {
+  const names = activeNames(board);
+  return `NOT EXISTS(SELECT 1 FROM (${names}) WHERE canonical=?) AND NOT EXISTS(${removedSql})
+ AND (SELECT count(*) FROM (${names}))<${rosterLimit}`;
+}
+
 export async function publish<T>(
   db: D1Database,
   { id, board }: Member,
@@ -71,10 +81,10 @@ export async function publish<T>(
   const policy = `WITH active AS (${activeNames(board)}), decision AS (
    SELECT CASE
      WHEN NOT EXISTS (${memberSql}) THEN 403
-     WHEN EXISTS (SELECT 1 FROM removed_names WHERE board=? AND canonical=?) THEN 410
+     WHEN EXISTS (${removedSql}) THEN 410
      WHEN EXISTS (SELECT 1 FROM active WHERE canonical=?) THEN 200
      WHEN ?=0 THEN 422
-     WHEN (SELECT count(*) FROM active)>=32 THEN 409
+     WHEN (SELECT count(*) FROM active)>=${rosterLimit} THEN 409
      ELSE 200 END AS status
  ) `;
   const args = [

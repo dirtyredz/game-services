@@ -43,7 +43,7 @@ Player data requires integer `rules:1` and `best`. Star Sling accepts 0–9999 a
 
 Optional `picture` is 0–17 or null. Optional `name` is up to 24 NFC letters with internal apostrophes or hyphens, or null. Omit typed names entirely under 13. Omission preserves the field on edit. Null clears it.
 
-Generate a unique `operation` per change, 1–64 ASCII letters, digits, underscores or hyphens. Mark it pending locally until receiving `{operation,profile,revision,saved}`. Retry the same payload and operation after a lost response to get the original receipt. Reusing an operation for different data returns 409. Show the last acknowledged time separately from unsent progress and local-only history.
+Generate a unique `operation` per change, 1–64 ASCII letters, digits, underscores or hyphens. Mark it pending locally until receiving `{operation,profile,revision,saved}`. Retry the same payload and operation after a lost response to get the original receipt. Reusing an operation for different data returns 409. Save receipts last 30 days; a later retry of an applied save returns 409, so reload and preview. Attach receipts last as long as the profile. Show the last acknowledged time separately from unsent progress and local-only history.
 
 ## Devices and deletion
 

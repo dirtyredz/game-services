@@ -13,7 +13,8 @@ import com.dirtyredz.gameservices.sharing.*
 import com.dirtyredz.gameservices.players.*
 
 // In a coroutine on the application's main dispatcher
-val session = SharingSession.open(AndroidFamilyStorage(application), workerBase, appScope)
+val familyStorage = AndroidFamilyStorage(application)
+val session = SharingSession.open(familyStorage, workerBase, appScope)
 val view = session.state.value
 val typedPlayer = view.typed(input)
 ```
@@ -61,7 +62,7 @@ cached, refreshing, shared and rejection states. Call suspending `close()` at sh
 `AndroidFamilyStorage` preserves the device preferences, token, schema-8 SQLite files,
 upgrade paths and remembered order. Use `installation.preferenceSuffix` for game-owned
 levels and backgrounds. An alternative `FamilyStorage` must persist installation and
-token separately, open the supplied database as `BoardData`, and erase only the named
+token separately (`InstallationStorage`), open the supplied database as `BoardData`, and erase only the named
 family cache and scoped preferences on departure. Its blocking methods run on I/O
 threads. Serialize atomic score updates, preserve pending metadata, and implement
 `BoardFlags.discard` as a durable removal of scores, remembered names and pictures
@@ -78,7 +79,7 @@ copied for accounts. The family source pin above still applies.
 import com.dirtyredz.gameservices.GameServicesConfig
 import com.dirtyredz.gameservices.accounts.*
 
-val accounts = AccountClient.open(application, GameServicesConfig("star-sling"), workerBase) {
+val accounts = AccountClient.open(application, GameServicesConfig("star-sling"), workerBase, familyStorage) {
     Consent(session.state.value.installation.age, saveConsent.value)
 }
 // After deliberate consent or an age or permission change
@@ -89,7 +90,9 @@ val signedIn = recovered.session
 val players = recovered.profiles
 ```
 
-Use `"math-hyperdrive"` for Math Hyperdrive. The consent callback runs on I/O
+Star Sling must pass the `FamilyStorage` given to `SharingSession`, so Family, account
+and World calls use one installation identity and register once. Use `"math-hyperdrive"`
+for Math Hyperdrive, which needs no storage argument. The consent callback runs on I/O
 threads. Supply live device age (null for unknown), save permission and optionally
 World permission (default false). Update it before submitting any change, even a
 withdrawal. Retry failed submissions. Each submission signs out and invalidates

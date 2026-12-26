@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import type test from "node:test";
 import { readFileSync } from "node:fs";
-import worker from "../../src/worker/index.ts";
-import { fixture } from "./fixture.ts";
+import worker from "../../../src/worker/index.ts";
+import { fixture } from "../fixture.ts";
 
 export const adult = { age: "18+", policy: 1, saves: true, world: true };
 export const player = {
@@ -75,11 +75,7 @@ export async function install(DB: D1Database, game = "star-sling") {
     );
     assert.equal(response.headers.get("cache-control"), "no-store");
     const data = (await response.json()) as Reply;
-    assert.equal(
-      response.status,
-      expected,
-      path + " status " + response.status,
-    );
+    assert.equal(response.status, expected, path + " status " + response.status);
     if (data.access) access = data.access;
     return data;
   }

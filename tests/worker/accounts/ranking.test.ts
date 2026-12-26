@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { leaders, own } from "../../src/worker/world/ranking.ts";
+import { leaders, own } from "../../../src/worker/world/ranking.ts";
 import { ranked, choice } from "./worldFixture.ts";
 
 test("indexed top 100, stable ties across the cutoff and exact own competition rank", async (t) => {
@@ -14,19 +14,14 @@ test("indexed top 100, stable ties across the cutoff and exact own competition r
   });
   for (let i = 0; i < 105; i++) {
     const game = i === 104 ? "math-hyperdrive" : "star-sling";
-    if (i === 104)
-      sql.exec(
-        "INSERT INTO enrollments SELECT id,'math-hyperdrive' FROM accounts",
-      );
+    if (i === 104) sql.exec("INSERT INTO enrollments SELECT id,'math-hyperdrive' FROM accounts");
     sql
       .prepare(
         "INSERT INTO profiles SELECT ?,account,?,NULL,NULL,1,1,0,1,0 FROM profiles WHERE id=?",
       )
       .run("p" + i, game, profile);
     sql
-      .prepare(
-        "INSERT INTO world_entries(game,profile,alias,picture,best) VALUES(?,?,?,?,?)",
-      )
+      .prepare("INSERT INTO world_entries(game,profile,alias,picture,best) VALUES(?,?,?,?,?)")
       .run(
         game,
         "p" + i,
@@ -60,10 +55,7 @@ test("indexed top 100, stable ties across the cutoff and exact own competition r
       .all(...Array(query.split("?").length - 1).fill("star-sling"))
       .map((row) => row.detail)
       .join(" ");
-    assert.match(
-      plan,
-      /SEARCH world_entries USING (COVERING )?INDEX world_rank/,
-    );
+    assert.match(plan, /SEARCH world_entries USING (COVERING )?INDEX world_rank/);
     assert.doesNotMatch(plan, /SCAN |TEMP B-TREE/);
     if (query === own) assert.match(plan, /best>\?/);
   }

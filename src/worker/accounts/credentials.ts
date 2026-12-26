@@ -1,10 +1,5 @@
-import { hash } from "./access.ts";
-import {
-  check,
-  stillEligible,
-  type Body,
-  type Eligible,
-} from "./eligibility.ts";
+import { hash } from "../access.ts";
+import { check, stillEligible, type Body, type Eligible } from "./eligibility.ts";
 import { active, invalidate, issue, type Session } from "./sessions.ts";
 import { subject } from "./google.ts";
 
@@ -32,10 +27,7 @@ export async function challenge(ctx: Eligible, purpose: string) {
   const value = nonce
     ? crypto.randomUUID()
     : await printable(
-        Array.from(
-          crypto.getRandomValues(new Uint8Array(28)),
-          (b) => alphabet[b & 31],
-        ).join(""),
+        Array.from(crypto.getRandomValues(new Uint8Array(28)), (b) => alphabet[b & 31]).join(""),
       );
   const digest = nonce ? await hash(value) : await verifier(value);
   const expires = now + 300;
@@ -62,11 +54,7 @@ async function consume(ctx: Eligible, purpose: string, digest: string) {
 
 export async function rotate(ctx: Session, body: Body) {
   const digest = await verifier(body.key);
-  if (
-    !digest ||
-    body.saved !== true ||
-    !(await consume(ctx, "rotate:" + ctx.id, digest))
-  )
+  if (!digest || body.saved !== true || !(await consume(ctx, "rotate:" + ctx.id, digest)))
     return 400;
   const { db, account } = ctx;
   await db.batch([
@@ -79,12 +67,7 @@ export async function rotate(ctx: Session, body: Body) {
   return { rotated: true };
 }
 
-export async function authenticate(
-  ctx: Eligible,
-  action: string,
-  body: Body,
-  aud?: string,
-) {
+export async function authenticate(ctx: Eligible, action: string, body: Body, aud?: string) {
   const { db, game } = ctx;
   const google = body.idToken !== undefined;
   let proof: string | undefined;
@@ -102,9 +85,7 @@ export async function authenticate(
     proof = await verifier(body.key);
     if (
       action === "register" &&
-      (!proof ||
-        body.saved !== true ||
-        !(await consume(ctx, "register", proof)))
+      (!proof || body.saved !== true || !(await consume(ctx, "register", proof)))
     )
       return 400;
   }
@@ -122,28 +103,18 @@ export async function authenticate(
     if (row) return 409;
     steps.push(
       db
-        .prepare(
-          `INSERT INTO accounts(id,game,${column},generation) VALUES(?,?,?,?)`,
-        )
+        .prepare(`INSERT INTO accounts(id,game,${column},generation) VALUES(?,?,?,?)`)
         .bind(account, game, proof, crypto.randomUUID()),
     );
   } else {
     if (!row) return { error: "switch_credential" };
-    if (!row.enrolled && action !== "enroll")
-      return { error: "enrollment_required" };
+    if (!row.enrolled && action !== "enroll") return { error: "enrollment_required" };
     if (row.enrolled && action === "enroll") return 409;
     steps.push(
-      ...check(
-        ctx,
-        "SELECT 1 FROM accounts WHERE id=? AND generation=?",
-        account,
-        row.generation,
-      ),
+      ...check(ctx, "SELECT 1 FROM accounts WHERE id=? AND generation=?", account, row.generation),
     );
   }
   if (!row?.enrolled)
-    steps.push(
-      db.prepare("INSERT INTO enrollments VALUES(?,?)").bind(account, game),
-    );
+    steps.push(db.prepare("INSERT INTO enrollments VALUES(?,?)").bind(account, game));
   return issue(ctx, account, steps);
 }

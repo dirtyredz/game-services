@@ -1,39 +1,31 @@
-import { world } from "./world/enrollment.ts";
-import { access } from "./access.ts";
+import { world } from "../world/enrollment.ts";
+import { access } from "../access.ts";
 import { authenticate, challenge, rotate } from "./credentials.ts";
 import { consent, eligibility, gameId } from "./eligibility.ts";
 import { erase } from "./erasure.ts";
 import { audience, type GoogleConfig } from "./google.ts";
-import { jsonBody } from "./requestBody.ts";
+import { jsonBody } from "../requestBody.ts";
 import { publishEntry, restore, save } from "./saves.ts";
 import { devices, refresh, revoke, session, signOut } from "./sessions.ts";
 
 export async function expireAccounts(db: D1Database) {
-  if (
-    !(await db
-      .prepare("SELECT 1 FROM sqlite_master WHERE name=?")
-      .bind("installations")
-      .first())
-  )
+  if (!(await db.prepare("SELECT 1 FROM sqlite_master WHERE name=?").bind("installations").first()))
     return;
   const now = Math.floor(Date.now() / 1000);
   await db.batch([
+    // Attach receipts (revision 1) stay, one per profile, so a late retry cannot
+    // duplicate a player. A purged save retry fails its revision check instead.
+    db.prepare("DELETE FROM acknowledgements WHERE revision>1 AND saved<=?").bind(now - 30 * 86400),
     db.prepare("DELETE FROM world_attempts WHERE expires<=?").bind(now),
     db.prepare("DELETE FROM challenges WHERE expires<=?").bind(now),
-    db
-      .prepare("DELETE FROM support_requests WHERE created<=?")
-      .bind(now - 30 * 86400),
+    db.prepare("DELETE FROM support_requests WHERE created<=?").bind(now - 30 * 86400),
     db
       .prepare(
         "UPDATE sessions SET access=NULL,refresh=NULL WHERE refresh IS NOT NULL AND refresh_until<=?",
       )
       .bind(now),
-    db.prepare(
-      "DELETE FROM sessions WHERE device NOT IN (SELECT id FROM devices)",
-    ),
-    db.prepare(
-      "DELETE FROM installations WHERE device NOT IN (SELECT id FROM devices)",
-    ),
+    db.prepare("DELETE FROM sessions WHERE device NOT IN (SELECT id FROM devices)"),
+    db.prepare("DELETE FROM installations WHERE device NOT IN (SELECT id FROM devices)"),
   ]);
 }
 
@@ -78,8 +70,7 @@ export async function accounts(
   }
   const current = await session(ctx, request);
   if (!current) return 401;
-  if (path.startsWith("/v3/world/"))
-    return env.WORLD === "on" ? world(current, path, body) : 503;
+  if (path.startsWith("/v3/world/")) return env.WORLD === "on" ? world(current, path, body) : 503;
   switch (path) {
     case "/v3/accounts/devices":
       return devices(current);

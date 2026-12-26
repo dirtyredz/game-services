@@ -1,10 +1,10 @@
-import { check, type Body } from "../eligibility.ts";
-import { active, type Session } from "../sessions.ts";
-import { validCarried } from "../scores.ts";
+import { check, type Body } from "../accounts/eligibility.ts";
+import { active, type Session } from "../accounts/sessions.ts";
+import { carried, levelFor, validCarried } from "../starSlingRules.ts";
 import type { Entry } from "./enrollment.ts";
 
 export function unlocked(best: number | null) {
-  return Math.floor((best ?? 0) / 30) + 1;
+  return levelFor(best ?? 0);
 }
 
 export async function issue(ctx: Session, entry: Entry, body: Body) {
@@ -29,7 +29,7 @@ export async function issue(ctx: Session, entry: Entry, body: Body) {
       "SELECT 1 FROM world_entries WHERE game=? AND profile=? AND coalesce(best,0)>=?",
       game,
       entry.profile,
-      (startLevel - 1) * 30,
+      carried(startLevel),
     ),
     db
       .prepare(

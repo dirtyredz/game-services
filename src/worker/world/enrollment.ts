@@ -1,5 +1,5 @@
-import { check, type Body } from "../eligibility.ts";
-import { active, type Session } from "../sessions.ts";
+import { check, type Body } from "../accounts/eligibility.ts";
+import { active, type Session } from "../accounts/sessions.ts";
 import { alias, preview } from "./aliases.ts";
 import { issue, submit, unlocked } from "./attempts.ts";
 import { standings } from "./ranking.ts";

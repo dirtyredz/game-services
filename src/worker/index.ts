@@ -4,10 +4,10 @@ import { access, expire } from "./access.ts";
 import { putPicture } from "./pictures.ts";
 import { shots, submission, submit, standings } from "./scores.ts";
 
-import { accounts, expireAccounts } from "./accounts.ts";
-import { gameId } from "./eligibility.ts";
-import type { GoogleConfig } from "./google.ts";
-import { support } from "./support.ts";
+import { accounts, expireAccounts } from "./accounts/accounts.ts";
+import { gameId } from "./accounts/eligibility.ts";
+import type { GoogleConfig } from "./accounts/google.ts";
+import { support } from "./accounts/support.ts";
 
 type Env = GoogleConfig & {
   DB: D1Database;

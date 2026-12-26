@@ -8,17 +8,10 @@ test("eligibility is per installation, corrected or withdrawn consent cancels pe
   await call("eligibility", { ...adult, age: "unknown" });
   await call("auth/nonce", {}, 403);
   await call("eligibility", { ...adult, policy: 0 }, 400);
-  assert.equal(
-    (await call("eligibility", { ...adult, age: "under13" })).world,
-    false,
-  );
+  assert.equal((await call("eligibility", { ...adult, age: "under13" })).world, false);
   const { key } = await call("auth/key");
   await call("auth/register", { key }, 400);
-  await call(
-    "auth/register",
-    { key: key.slice(0, -1) + "!", saved: true },
-    400,
-  );
+  await call("auth/register", { key: key.slice(0, -1) + "!", saved: true }, 400);
   const auth = await call("auth/register", { key, saved: true });
   await call("profiles/attach", player, 422);
   await call("profiles/attach", { ...player, name: null });
@@ -54,8 +47,7 @@ test("Google verifies RS256, issuer, expiry, audience and one-use nonce, never c
       keys: [{ ...jwk, kid: "local", alg: "RS256", use: "sig" }],
     });
   });
-  const encode = (obj: unknown) =>
-    Buffer.from(JSON.stringify(obj)).toString("base64url");
+  const encode = (obj: unknown) => Buffer.from(JSON.stringify(obj)).toString("base64url");
   async function proof(overrides: Record<string, unknown> = {}) {
     const { nonce } = await call("auth/nonce");
     const data =
@@ -88,24 +80,14 @@ test("Google verifies RS256, issuer, expiry, audience and one-use nonce, never c
   ])
     await call("auth/register", await proof(bad), 401);
   const invalid = await proof();
-  await call(
-    "auth/register",
-    { ...invalid, idToken: invalid.idToken.slice(0, -5) + "AAAAA" },
-    401,
-  );
-  assert.equal(
-    (await call("auth/recover", await proof(), 401)).error,
-    "switch_credential",
-  );
+  await call("auth/register", { ...invalid, idToken: invalid.idToken.slice(0, -5) + "AAAAA" }, 401);
+  assert.equal((await call("auth/recover", await proof(), 401)).error, "switch_credential");
   assert.equal(sql.prepare("SELECT count(*) n FROM accounts").get()?.n, 0);
   const valid = await proof();
   const auth = await call("auth/register", valid);
   await call("auth/recover", valid, 401);
   await call("auth/register", await proof(), 409);
-  assert.equal(
-    (await call("auth/recover", await proof())).account,
-    auth.account,
-  );
+  assert.equal((await call("auth/recover", await proof())).account, auth.account);
   const { key } = await call("accounts/key");
   await call("accounts/rotate", { key, saved: true });
   assert.equal((await call("auth/recover", { key })).account, auth.account);
@@ -183,9 +165,7 @@ test("lost installation loses board, access and refresh, replacement still needs
   await call("profiles", {}, 403);
   await call("auth/refresh", { refresh: lost.refresh }, 403);
   assert.deepEqual(
-    sql
-      .prepare("SELECT device_id FROM board_members WHERE device_id IN (2,3)")
-      .all(),
+    sql.prepare("SELECT device_id FROM board_members WHERE device_id IN (2,3)").all(),
     [],
   );
 });

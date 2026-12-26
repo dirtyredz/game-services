@@ -1,4 +1,4 @@
-import { active, type Session } from "../sessions.ts";
+import { active, type Session } from "../accounts/sessions.ts";
 import type { Entry } from "./enrollment.ts";
 
 const visible = "game=? AND alias IS NOT NULL AND best IS NOT NULL";

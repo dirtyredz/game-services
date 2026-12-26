@@ -214,11 +214,11 @@ class SharingSession private constructor(
 
     private suspend fun prepare(): Membership = withContext(Dispatchers.IO) {
         check(installation.online && installation.membership.board == null)
-        if (device.token == null) device.register(http.register())
+        val token = device.credential { http.register() }
         try {
             api().current()
         } catch (_: UnknownToken) {
-            device.register(http.register())
+            device.credential(token) { http.register() }
             api().current()
         }
     }

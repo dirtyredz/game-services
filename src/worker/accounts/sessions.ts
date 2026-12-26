@@ -1,9 +1,8 @@
-import { hash } from "./access.ts";
+import { hash } from "../access.ts";
 import { check, stillEligible, type Eligible } from "./eligibility.ts";
 
 // Keep the installation discoverable for lost-device revocation after remote sign-out.
-export const invalidate =
-  "UPDATE sessions SET access=NULL,refresh=NULL WHERE account=?";
+export const invalidate = "UPDATE sessions SET access=NULL,refresh=NULL WHERE account=?";
 
 export type Session = Eligible & {
   account: string;
@@ -11,10 +10,7 @@ export type Session = Eligible & {
   access: string;
   authenticated: number;
 };
-export async function session(
-  ctx: Eligible,
-  request: Request,
-): Promise<Session | undefined> {
+export async function session(ctx: Eligible, request: Request): Promise<Session | undefined> {
   const token = request.headers.get("X-Access-Token");
   if (!token) return;
   const access = await hash(token);
@@ -30,12 +26,7 @@ export async function session(
 export function active(ctx: Session) {
   return [
     ...stillEligible(ctx),
-    ...check(
-      ctx,
-      "SELECT 1 FROM sessions WHERE device=? AND access=?",
-      ctx.device,
-      ctx.access,
-    ),
+    ...check(ctx, "SELECT 1 FROM sessions WHERE device=? AND access=?", ctx.device, ctx.access),
   ];
 }
 
@@ -50,11 +41,7 @@ async function credentials(now: number) {
   };
 }
 
-export async function issue(
-  ctx: Eligible,
-  account: string,
-  steps: D1PreparedStatement[],
-) {
+export async function issue(ctx: Eligible, account: string, steps: D1PreparedStatement[]) {
   const { db, device, game, now } = ctx;
   const { response, values } = await credentials(now);
   const id = crypto.randomUUID();
@@ -110,23 +97,15 @@ export async function revoke(ctx: Session, id: unknown) {
   await db.batch([
     ...active(ctx),
     ...check(ctx, target, account, id),
-    db
-      .prepare(`UPDATE devices SET revoked=1 WHERE id IN (${target})`)
-      .bind(account, id),
+    db.prepare(`UPDATE devices SET revoked=1 WHERE id IN (${target})`).bind(account, id),
     db
       .prepare(
         `UPDATE boards SET invite_digest=NULL,invite_expires=NULL WHERE id IN (SELECT board FROM board_members WHERE device_id IN (${target}))`,
       )
       .bind(account, id),
-    db
-      .prepare(`DELETE FROM board_members WHERE device_id IN (${target})`)
-      .bind(account, id),
-    db
-      .prepare(`DELETE FROM challenges WHERE device IN (${target})`)
-      .bind(account, id),
-    db
-      .prepare("DELETE FROM sessions WHERE account=? AND id=?")
-      .bind(account, id),
+    db.prepare(`DELETE FROM board_members WHERE device_id IN (${target})`).bind(account, id),
+    db.prepare(`DELETE FROM challenges WHERE device IN (${target})`).bind(account, id),
+    db.prepare("DELETE FROM sessions WHERE account=? AND id=?").bind(account, id),
   ]);
   return { revoked: true };
 }
@@ -144,9 +123,7 @@ export async function signOut(ctx: Session, everywhere: boolean) {
       : []),
     everywhere
       ? db.prepare(invalidate).bind(account)
-      : db
-          .prepare("DELETE FROM sessions WHERE account=? AND id=?")
-          .bind(account, id),
+      : db.prepare("DELETE FROM sessions WHERE account=? AND id=?").bind(account, id),
   ]);
   return { signedOut: true };
 }

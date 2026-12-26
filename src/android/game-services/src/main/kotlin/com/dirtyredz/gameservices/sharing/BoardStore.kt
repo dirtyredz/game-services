@@ -39,10 +39,8 @@ data class Installation(
     val preferenceSuffix get() = if (database == "scores.db") "" else "-$database"
 }
 
-interface FamilyStorage {
-    val token: String?
+interface FamilyStorage : InstallationStorage {
     fun load(configured: Boolean): Installation
-    fun register(value: String)
     fun save(state: Installation)
     fun open(database: String): BoardData
     fun deleteFamily(database: String, preferenceSuffix: String)
