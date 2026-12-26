@@ -31,7 +31,10 @@ export async function access(
   db: D1Database,
   request: Request,
   register: boolean,
+  game = "star-sling",
 ) {
+  const tokenHash = (token: string) =>
+    hash(game === "star-sling" ? token : game + ":" + token);
   const now = Math.floor(Date.now() / 1000);
   const minute = Math.floor(now / 60);
   const ip = await hash(
@@ -48,7 +51,7 @@ export async function access(
       SELECT ?, ? WHERE (SELECT count(*) FROM devices) < 10000 RETURNING id
     `,
       )
-      .bind(await hash(token), now)
+      .bind(await tokenHash(token), now)
       .first();
     return row ? { token } : 503;
   }
@@ -61,7 +64,7 @@ export async function access(
        RETURNING id, revoked,
          (SELECT board FROM board_members WHERE device_id=devices.id) AS board, (SELECT terms_version FROM board_members WHERE device_id=devices.id) AS terms`,
     )
-    .bind(now, await hash(auth.slice(7)))
+    .bind(now, await tokenHash(auth.slice(7)))
     .first<{
       id: number;
       revoked: number;

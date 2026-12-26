@@ -15,7 +15,7 @@ export async function namedBody(request: Request) {
   return { name, key: name.toLowerCase(), data };
 }
 
-function acceptable(name: string, family: boolean) {
+export function acceptable(name: string, family: boolean) {
   if (
     !family &&
     (!/^\p{Script=Latin}{2,12}$/u.test(name) ||

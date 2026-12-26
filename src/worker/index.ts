@@ -4,7 +4,12 @@ import { access, expire } from "./access.ts";
 import { putPicture } from "./pictures.ts";
 import { shots, submission, submit, standings } from "./scores.ts";
 
-type Env = { DB: D1Database; BOARD_SHARING?: string };
+import { accounts, expireAccounts } from "./accounts.ts";
+import { gameId } from "./eligibility.ts";
+import type { GoogleConfig } from "./google.ts";
+import { support } from "./support.ts";
+
+type Env = GoogleConfig & { DB: D1Database; BOARD_SHARING?: string };
 const boardPaths = [
   "/v2/board",
   "/v2/board/join",
@@ -27,11 +32,20 @@ export default {
   async scheduled(_event: ScheduledController, env: Env) {
     await expireInvitations(env.DB);
     await expire(env.DB);
+    await expireAccounts(env.DB);
   },
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
       const url = new URL(request.url);
       const path = url.pathname;
+      if (path === "/delete-account" || path === "/recovery-help")
+        return await support(request, env.DB, url);
+      if (path.startsWith("/v3/")) {
+        const data = await accounts(request, env, path);
+        if (typeof data === "object" && "error" in data)
+          return reply(data.error === "switch_credential" ? 401 : 409, data);
+        return respond(data);
+      }
       const totals = url.searchParams.get("totals") === "1";
       const register = path === "/v1/devices";
       const moderation =
@@ -64,7 +78,9 @@ export default {
           }
         }
       }
-      const result = await access(env.DB, request, register);
+      const game = gameId(request.headers.get("X-Game-Id") ?? "star-sling");
+      if (!game || (!register && game !== "star-sling")) return reply(403);
+      const result = await access(env.DB, request, register, game);
       if (typeof result === "number") return reply(result);
       if ("token" in result) return reply(201, result);
       if (url.searchParams.has("board")) return reply(403);
@@ -93,7 +109,13 @@ export default {
       const input = await submission(request);
       if (typeof input === "number") return reply(input);
       return respond(await submit(env.DB, member, input, totals));
-    } catch {
+    } catch (error) {
+      if (
+        new URL(request.url).pathname.startsWith("/v3/") &&
+        error instanceof Error &&
+        /account_precondition|UNIQUE constraint failed/.test(error.message)
+      )
+        return reply(409);
       return reply(503);
     }
   },

@@ -1,5 +1,4 @@
-const limit = 1024;
-export async function jsonBody(request: Request) {
+export async function jsonBody(request: Request, limit = 1024) {
   if (
     request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !==
     "application/json"
