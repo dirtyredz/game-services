@@ -13,12 +13,13 @@ const dependencies = join(import.meta.dirname, "enrollment");
 export async function readHidden(
   input = process.stdin,
   output = process.stdout,
+  label = "token",
 ) {
   requireSafe(
     input.isTTY,
     "Run in an interactive terminal so the token stays hidden",
   );
-  output.write("Paste the token (it stays hidden), then press Enter: ");
+  output.write("Paste the " + label + " (it stays hidden), then press Enter: ");
   const reader = createInterface({
     input,
     output: new Writable({ write: (chunk, encoding, done) => done() }),
@@ -27,7 +28,7 @@ export async function readHidden(
   });
   try {
     const value = await new Promise((resolve, reject) => {
-      reader.once("close", () => reject(new Refusal("No token entered")));
+      reader.once("close", () => reject(new Refusal("No value entered")));
       reader.question("", resolve);
     });
     return value.trim();
@@ -107,12 +108,14 @@ async function enroll({ vault, read, request }, log) {
   log("Check Agents for an existing item");
   const store = await vault(log);
   await store.absent();
-  const token = await read();
+  const account = await read("account ID");
+  requireSafe(/^[a-f0-9]{32}$/.test(account), "Invalid account ID");
+  const token = await read("token");
   requireSafe(
     /^[\w-]{20,200}$/.test(token),
     "That does not look like a token. Paste only the token value.",
   );
-  await probe(token, log, request);
+  await probe(account, token, log, request);
   log("Create concealed Agents credential");
   await store.absent();
   const { id, confirm } = await store.create(token);
@@ -134,7 +137,11 @@ async function enroll({ vault, read, request }, log) {
 export async function login(
   args,
   log = console.log,
-  { vault = openVault, read = readHidden, request = fetch } = {},
+  {
+    vault = openVault,
+    read = (label) => readHidden(process.stdin, process.stdout, label),
+    request = fetch,
+  } = {},
 ) {
   try {
     requireSafe(
@@ -143,9 +150,13 @@ export async function login(
     );
     if (!args.length) {
       log(
-        "Preview only. With --live: check Agents has no item, read the pasted token hidden, check it, create the Agents credential.",
+        "Preview only. Create Game Services Cloudflare in the dashboard first (see README.md).",
       );
-      log("Create the token first (steps in README.md): " + templateUrl);
+      log("Account-wide D1 Edit and Workers Scripts Edit only. No expiration.");
+      log(templateUrl);
+      log(
+        "With --live, refuse an existing Agents item, prompt privately for account ID and token, verify token and staging D1, then store the concealed credential in Agents.",
+      );
     } else await enroll({ vault, read, request }, log);
     log("OK");
     return 0;
@@ -159,7 +170,4 @@ export async function login(
     return 1;
   }
 }
-if (import.meta.main) {
-  console.error("Enrollment disabled before authority transfer");
-  process.exitCode = 1;
-}
+if (import.meta.main) process.exitCode = await login(process.argv.slice(2));
