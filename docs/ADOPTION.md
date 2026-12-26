@@ -1,4 +1,4 @@
-# Android family API
+# Android family and account APIs
 
 Use the `game-services` Android library (min SDK 26). Games own all screens, navigation,
 grown-up checks, gameplay and artwork. The API lives under `com.dirtyredz.gameservices`.
@@ -66,3 +66,82 @@ family cache and scoped preferences on departure. Its blocking methods run on I/
 threads. Serialize atomic score updates, preserve pending metadata, and implement
 `BoardFlags.discard` as a durable removal of scores, remembered names and pictures
 with a permanent removal flag. Missing names remain recoverable. Never log tokens or codes.
+
+## Accounts and recovery
+
+Use one client per game in the application process. Give each environment its own
+application storage and HTTPS origin. Opening does no registration. The Android
+account code implements [v3](API.md) directly. No additional Star Sling code was
+copied for accounts. The family source pin above still applies.
+
+```kotlin
+import com.dirtyredz.gameservices.GameServicesConfig
+import com.dirtyredz.gameservices.accounts.*
+
+val accounts = AccountClient.open(application, GameServicesConfig("star-sling"), workerBase) {
+    Consent(session.state.value.installation.age, saveConsent.value)
+}
+// After deliberate consent or an age or permission change
+accounts.submitConsent()
+// On a later recovery action
+val recovered = accounts.recover(Proof.Key(enteredKey))
+val signedIn = recovered.session
+val players = recovered.profiles
+```
+
+Use `"math-hyperdrive"` for Math Hyperdrive. The consent callback runs on I/O
+threads. Supply live device age (null for unknown), save permission and optionally
+World permission (default false). Update it before submitting any change, even a
+withdrawal. Retry failed submissions. Each submission signs out and invalidates
+challenges. On ordinary startup use `current()` for the locally stored session or
+null. `AccountUnavailable` means consent is missing, changed or insufficient.
+Keep guest play available. Clear account views when permission or identity changes.
+
+- Display `createKey().value` once with its Unix `expires`. Only after the user
+  confirms saving it call `confirmSavedKey(value)`. Never persist keys or proofs.
+- For each Google attempt get `googleNonce()`. Give its exact value to the host's
+  Credential Manager, then construct `Proof.Google(idToken, nonce.value)`. The game
+  controls Google availability. Call `registerGoogle(proof)` only for explicit creation.
+- `recover(proof)` accepts either method and returns all acknowledged players.
+  Use it again for fresh authentication. If the profile read fails after sign-in,
+  retry `current()?.restore()`. Handle `AccountRejected.status` and `decision`.
+  Offer switching for `switch_credential`. For `enrollment_required` explain
+  participation and call `enroll(newProof)` only with approval, then `restore()`.
+  Never fall back to registration. Replace old session handles after authentication.
+
+## Save and device screens
+
+Use the returned `AccountSession`. Scope game data by game, `account` and a stable
+opaque local player ID. Never use a nickname as the ID. Keep local history and excess
+progress in game storage. Star Sling caps uploads at 9999. Math requires best 0–6
+and a nonnegative safe integer `progress`. With `PlayerSave`, omitted name and picture
+preserve existing values. Use `clearName` or `clearPicture` to erase. Under 13 omits names.
+
+```kotlin
+val change = PlayerSave(best = earnedBest, picture = selectedPicture)
+val preview = signedIn.preview(change) // Pass a profile ID for an edit
+// After selection and conflict confirmation
+val queued = signedIn.attach(localId, change)
+val receipt = signedIn.sync(queued)
+```
+
+- `attach` queues a new independent player. For edits use `save(localId, change, current)`
+  with the latest `Profile` from `restore()` or preview. Check `pictureConflict`.
+  Show `status()` per player, separating `pending` from the last `receipt.saved` in
+  Unix seconds. Keep one operation outstanding per player. Retry `sync(pending)`
+  after reconnect with backoff. On 409 reload and preview before a confirmed
+  `discard(pending)` and requeue. Reconcile lost attachments before discarding.
+  A queued typed name is blocked after correction to under 13. Reconfirm without it.
+  `publish(profileId)` explicitly adds a Star Sling family picture entry for 13+.
+- Refresh rotates automatically near expiry or explicitly via `refresh()`. On
+  `RecoveryRequired`, invalid sessions or lost refresh responses, recover again.
+  Inspect `devices().current` and `devices().devices` for IDs, game and activity.
+  `signOut()` keeps membership. `SharingSession.leave()` independently leaves a board.
+- Authenticate within five minutes for `revoke(deviceId)`, `signOutEverywhere()`,
+  `replacementKey()` then `confirmReplacementSaved(value)`, or deletion. Confirm
+  consequences before `deleteProfile(id)`, `removeGame()` or `deleteAccount()`.
+  These erase one player, this game's enrollment or the whole account respectively.
+  Purge corresponding game-owned data on confirmation. Reconcile ambiguous failures
+  through recovery. Revocation and game or account removal disable affected installations.
+  Refresh the family session after membership changes. Offer the Worker's
+  `/recovery-help` and `/delete-account` pages for manual review.
