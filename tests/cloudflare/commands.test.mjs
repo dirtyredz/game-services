@@ -302,6 +302,13 @@ test("authority stays with Star Sling even for release and staging commands", as
       /Remote operations disabled/,
     );
   }
+  await assert.rejects(
+    run(["migrate", "--release-0006", "--live"], {
+      token: "test-only",
+      launch: () => assert.fail("launch"),
+    }),
+    /Remote operations disabled/,
+  );
   for (const name of ["star-sling", "star-sling-staging"]) {
     assert.throws(() => parse([name, "migrate", "--live"]));
     assert.throws(() =>
