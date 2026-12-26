@@ -1,0 +1,7 @@
+.docket/
+.structure-review-pending*
+.structure-review-paused
+.tmp/
+docs/plans/*.events.jsonl
+docs/plans/*.job.json
+docs/plans/*.stderr.log
