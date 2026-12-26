@@ -20,7 +20,7 @@ const dir = join(root, "db/migrations");
 const migrations = (held) =>
   readdirSync(dir)
     .sort()
-    .filter((name) => name.startsWith("0006_") === held)
+    .filter((name) => (held ? name.startsWith("0006_") : name < "0006_"))
     .map((name) => readFileSync(join(dir, name), "utf8"))
     .join("\n");
 
