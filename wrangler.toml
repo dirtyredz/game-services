@@ -1,0 +1,17 @@
+name = "game-services-local"
+main = "src/worker/index.ts"
+compatibility_date = "2026-06-01"
+workers_dev = false
+preview_urls = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "game-services-local"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "db/migrations"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+BOARD_SHARING = "off"

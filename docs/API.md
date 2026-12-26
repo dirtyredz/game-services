@@ -1,0 +1,69 @@
+# Account and recovery API
+
+Each game supplies its own screens. Keep guest play offline. Register only after a deliberate online action. The Worker has no production audience configured here.
+
+## Wire contract
+
+- Use HTTPS. POST `/v1/devices` with no body and `X-Game-Id: star-sling` or `math-hyperdrive`. Expect 201 and `{token}`. Older registrations default to Star Sling. Register separately for each game.
+- On every `/v3` request send the same `X-Game-Id` and `Authorization: Bearer <token>`. Session routes also take `X-Access-Token: <access>`. Never put credentials in URLs, analytics, logs or device backups.
+- Routes below use POST with `Content-Type: application/json` and an object up to 8192 bytes, including `{}` for empty inputs. GET has no body. Success is 200 JSON with `Cache-Control: no-store`. Times are Unix seconds. IDs are opaque.
+- Errors are `{error: status}` except for the two recovery decisions below. Handle 400 malformed input, 401 invalid or expired proof, 403 revoked or ineligible installation, 404 missing profile, 405 wrong method, 409 conflict, 413 oversized input, 415 wrong media type, 422 invalid player data, 429 rate limit and 503 unavailable. Back off on temporary failures. Never convert recovery failure into registration automatically.
+
+## Installation and credentials
+
+| Route                 | Input                                             | Result and next action                                                                                                                          |
+| --------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/v3/eligibility`     | `{age, policy:1, saves, world}` with two booleans | Returns effective values. Every submission invalidates this installation's session and outstanding challenges. Submit on consent or age change. |
+| `/v3/auth/nonce`      | `{}`                                              | `{nonce, expires}` for one deliberate Google sign-in. Pass the exact nonce to Credential Manager.                                               |
+| `/v3/auth/key`        | `{}`                                              | `{key, expires}` for registration. Display or print once. Require the user to confirm saving it.                                                |
+| `/v3/auth/register`   | `{key, saved:true}` or `{idToken, nonce}`         | Creates a new shared account and enrolls this game. Existing credentials conflict. Returns a session.                                           |
+| `/v3/auth/recover`    | `{key}` or `{idToken, nonce}`                     | Returns a session for an enrolled game. Then GET all profiles. Also use for fresh authentication.                                               |
+| `/v3/accounts/enroll` | Same proof as recovery, after explicit approval   | Adds this game to an existing account and returns a session. Other games' players stay private.                                                 |
+| `/v3/auth/refresh`    | `{refresh}`                                       | Returns a replacement session pair. Serialize refresh and replace both tokens together. A lost response requires recovery.                      |
+
+Age is `unknown` (also skipped), `under13`, `13-17` or `18+`. Unknown age or withdrawn save consent disables account operations. Under 13 can recover saves but always receives `world:false`. The World bit records permission only. No World routes are available. Legacy family membership remains separate.
+
+Challenges expire after five minutes. Request a new nonce for each Google attempt. A valid but unrecognized credential returns 401 `switch_credential`. Offer account switching. A known account missing this game returns 409 `enrollment_required`. Explain participation and request a new proof before enrollment.
+
+A session contains `{account, id, access, refresh, expires, refreshUntil}`. Access lasts ten minutes and refresh lasts 30 days from issue. Registration, recovery and enrollment replace the current installation's session. Partition local pending changes by game, account and player. Clear the previous session's cached views on switch or sign-out.
+
+## Players and saves
+
+All these routes require a session. Ask which local players to attach. Never upload recents or use a matching name to select an existing profile.
+
+| Route                  | Input                                                         | Result                                                                                                                                                                                                                             |
+| ---------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET `/v3/profiles`     | None                                                          | `{profiles:[{id,name,picture,revision,rules,best,progress,saved}]}` for every acknowledged player in this game                                                                                                                     |
+| `/v3/profiles/preview` | Player data, optional `profile` ID                            | `{current,best,progress,pictureConflict}` with a null current player for a new attachment                                                                                                                                          |
+| `/v3/profiles/attach`  | Player data and `operation`                                   | New independent profile and receipt, up to 64 players per game                                                                                                                                                                     |
+| `/v3/saves`            | Player data, `operation`, `profile` ID and current `revision` | Receipt for an existing owned player. On 409 reload, preview conflicts and confirm edits before retrying with a new operation.                                                                                                     |
+| `/v3/profiles/publish` | `{profile}`                                                   | `{published:true}` creates a new Star Sling family picture entry with an explicit ownership link. Requires accepted board terms, membership, a name, a picture and age 13+. Existing names cannot be claimed. Scores still use v2. |
+
+Player data requires integer `rules:1` and `best`. Star Sling accepts 0–9999 and derives `progress` as floor(best / 30) + 1. Keep any excess locally. The provisional Math Hyperdrive practice adapter accepts 0–6 and requires nonnegative safe integer `progress`. Both preserve compatible maxima. These are personal saves only.
+
+Optional `picture` is 0–17 or null. Optional `name` is up to 24 NFC letters with internal apostrophes or hyphens, or null. Omit typed names entirely under 13. Omission preserves the field on edit. Null clears it.
+
+Generate a unique `operation` per change, 1–64 ASCII letters, digits, underscores or hyphens. Mark it pending locally until receiving `{operation,profile,revision,saved}`. Retry the same payload and operation after a lost response to get the original receipt. Reusing an operation for different data returns 409. Show the last acknowledged time separately from unsent progress and local-only history.
+
+## Devices and deletion
+
+All routes in this table require a session except leaving the board. From revoke onward, require authentication within the last five minutes. Refresh does not reset this window. Show the scope and consequences before confirming deletion.
+
+| Route                              | Input                                   | Effect                                                                                                                    |
+| ---------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| GET `/v3/accounts/devices`         | None                                    | `{current,devices:[{id,game,authenticated,lastSeen,signedIn}]}`, with numeric signedIn 0 or 1                             |
+| `/v3/auth/sign-out`                | `{}`                                    | `{signedOut:true}` detaches this session, preserving board membership                                                     |
+| DELETE `/v2/board`                 | Star Sling installation bearer, no body | `{board:null}` leaves the board independently of account sign-out                                                         |
+| `/v3/accounts/revoke`              | `{id}` from devices                     | `{revoked:true}` disables the installation and removes board access. A replacement needs a new invitation.                |
+| `/v3/accounts/sign-out-everywhere` | `{}`                                    | `{signedOut:true}` invalidates all sessions across games                                                                  |
+| `/v3/accounts/key`                 | `{}`                                    | `{key,expires}` for a backup or replacement key                                                                           |
+| `/v3/accounts/rotate`              | `{key,saved:true}` from that session    | `{rotated:true}` replaces any existing key and invalidates all sessions. Recover again.                                   |
+| `/v3/profiles/delete`              | `{profile,confirm:"profile"}`           | Erases one player, receipts and attributed entries. Invalidates this game's sessions.                                     |
+| `/v3/accounts/remove-game`         | `{confirm:"game"}`                      | Erases this game's players and enrollment and revokes linked installations in this game. Shared credentials survive.      |
+| `/v3/accounts/delete`              | `{confirm:"account"}`                   | Erases shared credentials and all enrollments, players and attributed entries. Revokes linked installations across games. |
+
+Deletion returns `{deleted: scope}` on commit. Clear local caches and pending uploads for that scope. A repeated request with revoked credentials is refused. After a lost response, reconcile by recovery before retrying. Shared boards survive. Unattributed historical entries require support review.
+
+## Public requests
+
+GET `/delete-account` or `/recovery-help` without credentials. Each page posts its own same-origin URL-encoded form with `game` and `method` (`google`, `key` or `lost`). A 202 confirmation supplies a reference to give the game's support team for manual ownership review. A reference grants no account access. No browser sign-in or automatic erasure occurs. Requests expire after 30 days. Before release establish the support channel, verify backup expiry and rehearse reviewed erasure within the 30-day target.
