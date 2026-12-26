@@ -6,6 +6,12 @@
 
 The chosen scope in `plans/game-services.md` takes precedence over the draft.
 
+## S3 and S4 account scope
+
+Under-13 installations can recover personal saves within the closed family by default. They cannot submit typed profile names or gain World permission. Cross-game enrollment is explicit. Sharing with real households remains subject to owner and privacy review.
+
+Registration and recovery are separate to prevent an unexpected Google selection from creating a new account. A public deletion request opens manual review without web sign-in. Only a fresh authenticated application request executes immediate deletion. Historical ownership cannot be inferred from a nickname.
+
 ## 2026-12-26: no shared screens (owner)
 
 "no shared screens its api and app internals only each app build its own screens to connect". The plugin ships the Worker API, database and a headless Android library; each game builds its own screens.
