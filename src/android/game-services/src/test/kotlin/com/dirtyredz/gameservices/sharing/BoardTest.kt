@@ -8,6 +8,16 @@ import org.junit.Test
 import java.io.IOException
 
 class BoardTest {
+    @Test fun inviteOnlyModeDoesNotPostCreateButCanRecoverMembership() {
+        val closed = Membership(null, sharingEnabled = true)
+        assertThrows(SharingClosed::class.java) {
+            admit({ closed }, creating = true) { error("Posted") }
+        }
+        val joined = Membership(8, termsVersion)
+        assertEquals(joined, admit({ closed.copy(createEnabled = true) }, creating = true) { joined })
+        assertEquals(joined, admit({ joined }, creating = true) { error("Posted twice") })
+    }
+
     @Test fun independentCachesAndLegacyFamilyUpgrade() {
         val local = Installation(false, Membership(null), true, age = DeviceAge.Adult)
         assertNull(local.active)

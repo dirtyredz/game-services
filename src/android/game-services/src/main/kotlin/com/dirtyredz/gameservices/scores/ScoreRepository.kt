@@ -17,7 +17,6 @@ internal class ScoreRepository(
     private val pictures: PictureRepository? = null,
     private val names: NameCache? = null,
     private val onNames: (NameState) -> Unit = {},
-    private val onDiscard: (String) -> Unit = {},
     private val onRoster: (List<PlayerName>) -> Unit = {},
     private val installation: Installation? = null,
     private val display: (List<Best>) -> Unit
@@ -43,7 +42,7 @@ internal class ScoreRepository(
     private suspend fun merge(remote: List<Best>, snapshot: Boolean = false) = update { current ->
         val rows = current.filter { names != null || !snapshot || it.recent || it.pending }.associateByTo(linkedMapOf()) { it.player.key }
         for (row in remote) {
-                if (row.player.key in discarded) continue
+            if (row.player.key in discarded) continue
             val old = rows[row.player.key]
             if (old == null || row.score >= old.score) {
                 rows[row.player.key] = row.copy(pending = false, recent = old?.recent == true)
@@ -61,7 +60,6 @@ internal class ScoreRepository(
 
     suspend fun discard(key: String) = storage.withLock {
         discarded.add(key)
-        onDiscard(key)
         pictures?.discard(key)
         withContext(Dispatchers.IO) {
             if (names == null) cache.update { rows -> rows.filterNot { it.player.key == key } }
@@ -74,10 +72,12 @@ internal class ScoreRepository(
     private suspend fun reject(key: String, error: ScoreRejected, score: Best? = null, edit: PictureChoice? = null): Sharing {
         if (!error.terminal) throw error
         if (error.status == 410) {
-            discard(key)
+            withContext(NonCancellable) { discard(key) }
         } else {
             if (score != null) update { rows ->
-                rows.map { if (it == score) it.copy(pending = false) else it }
+                rows.map {
+                    if (it.player.key == key && it.score == score.score) it.copy(pending = false) else it
+                }
             }
             if (edit != null) pictures?.reject(edit)
         }

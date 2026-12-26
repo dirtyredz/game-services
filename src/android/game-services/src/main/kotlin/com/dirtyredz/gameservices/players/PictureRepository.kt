@@ -10,6 +10,7 @@ internal class PictureRepository(
 ) {
     private val storage = Mutex()
     private var choices = emptyMap<String, PictureChoice>()
+    private val discarded = mutableSetOf<String>()
 
     suspend fun load() = storage.withLock {
         choices = withContext(Dispatchers.IO) { cache.read().associateBy { it.player.key } }
@@ -24,10 +25,13 @@ internal class PictureRepository(
     }
 
     suspend fun choose(player: PlayerName, picture: PlayerPicture) = withContext(NonCancellable) {
-        storage.withLock { save(listOf(PictureChoice(player, picture, pending = true))) }
+        storage.withLock {
+            if (player.key !in discarded) save(listOf(PictureChoice(player, picture, pending = true)))
+        }
     }
 
     suspend fun discard(key: String) = storage.withLock {
+        discarded.add(key)
         choices = choices - key
         display(choices.mapValues { it.value.picture })
     }
@@ -45,7 +49,8 @@ internal class PictureRepository(
     suspend fun merge(remote: List<PictureChoice>) = storage.withLock {
         save(remote.filter { row ->
             val current = choices[row.player.key]
-            current?.pending != true && current?.localOnly != true && current?.picture != row.picture
+            row.player.key !in discarded && current?.pending != true && current?.localOnly != true &&
+                current?.picture != row.picture
         })
     }
 }

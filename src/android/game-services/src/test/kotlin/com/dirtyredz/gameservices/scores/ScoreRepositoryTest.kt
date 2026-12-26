@@ -224,6 +224,17 @@ class ScoreRepositoryTest {
         assertEquals(listOf(Best(ava, 22, recent = true), Best(kim, 0, recent = true)), shown)
     }
 
+    @Test fun terminalRejectionMatchesReparsedDatabaseRows() = runBlocking {
+        val repo = repository()
+        repo.record(ava, 20, 3000)
+        post = {
+            cache.update { rows -> rows.map { row -> row.copy(player = PlayerName.parse("Ava")!!) } }
+            throw ScoreRejected(422)
+        }
+        assertEquals(Sharing.Invalid, repo.refresh())
+        assertFalse(cache.read().single().pending)
+    }
+
     @Test fun terminalResponsesStopBothQueuesButKeepOtherPlayers() = runBlocking {
         for ((code, expected) in listOf(409 to Sharing.Full, 410 to Sharing.Removed, 422 to Sharing.Invalid)) {
             cache.update { emptyList() }

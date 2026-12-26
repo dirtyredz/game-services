@@ -22,11 +22,11 @@ class Invitation(val code: String, val expires: Long)
 class SharingClosed : IOException()
 class UpdateRequired : IOException()
 
-internal fun admit(current: () -> Membership, submit: () -> Membership): Membership {
+internal fun admit(current: () -> Membership, creating: Boolean = false, submit: () -> Membership): Membership {
     val before = current()
     if (before.board != null) return before
     if (before.required != termsVersion) throw UpdateRequired()
-    if (!before.sharingEnabled) throw SharingClosed()
+    if (!before.sharingEnabled || (creating && !before.createEnabled)) throw SharingClosed()
     return try {
         submit()
     } catch (failure: Exception) {
@@ -69,9 +69,7 @@ internal class BoardApi(private val http: WorkerTransport, private val token: St
         if (reply.getInt("requiredTermsVersion") != termsVersion) throw UpdateRequired()
     }
 
-    fun create() = admit({
-        current().also { if (it.board == null && !it.createEnabled) throw SharingClosed() }
-    }) {
+    fun create() = admit(::current, creating = true) {
         gated(expected, ::current) { http.request(path, token, "POST", terms()).membership() }
     }
 
