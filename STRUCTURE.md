@@ -15,4 +15,3 @@ Only `docs/` and `scripts/owner/` exist today.
 - `scripts/owner/`: owner-run PowerShell steps; `owner-run.ps1` is copied verbatim (1.0.0) from
   `~/.claude/templates/scripts`.
 - `docs/`: living docs, plans and Docket items.
-- [docs/mockups/](docs/mockups/README.md) contains static owner review sheets and phone and desktop captures.

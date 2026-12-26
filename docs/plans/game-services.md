@@ -1,6 +1,6 @@
 ## Owner asks (verbatim)
 
-All four asks are kept. **Owner approval is required before implementing the new UI**, and before enabling cross-game identity and family sharing for real households. The latter follows Math Hyperdrive’s existing planning direction but expands the privacy boundary of Star Sling.
+All four asks are kept. **Owner approval is required** before enabling cross-game identity and family sharing for real households. The latter follows Math Hyperdrive’s existing planning direction but expands the privacy boundary of Star Sling.
 
 | # | Owner's words (verbatim, with source) | Slice | Real-data acceptance check | Status |
 |---|---|---|---|---|
@@ -8,10 +8,21 @@ All four asks are kept. **Owner approval is required before implementing the new
 | 2 | "That ask also applies to 13+ and kids names though" — Owner, 2026-12-26, task brief | G2–G5, G10 | On both games, an adult adds a family nickname. A child installation selects it before its first turn, earns a score and reconnects. Inspect actual requests and another member’s roster. A locally typed sentinel never leaves the child installation. | kept |
 | 3 | "Essentially our own plugin becuase math hyperdrive will have family boards and world leader board aswell" — Owner, 2026-12-26, task brief | G2–G3, G7–G10 | Two households join private boards and complete ranked turns in both games. Compare standings, ties and individual ranks on independently installed clients. Verify household isolation and that neither game inherits the other’s scores or World enrollment. | kept |
 | 4 | "Why not have a new lead build out this shared plugin now handling everything from db creation to the api inside the app" — Owner, 2026-12-26, task brief | G1–G10 | Provision an empty isolated D1, apply the complete migration chain, deploy the packaged Worker and install both consumers from their pinned library dependency. Complete registration, joining, play, recovery and deletion through their actual screens. | kept |
+| 5 | "no shared screens its api and app internals only each app build its own screens to connect" — Owner, 2026-12-26, Mailbox answer | S2, S6 | The published library contains no screens; each game builds and runs its own screens against it. | kept |
 
 Acceptance uses synthetic households and identities on isolated staging, with records earned through actual gameplay and observed through independently installed consumers. Constructed score rows, producer assertions and fixture screenshots cannot establish acceptance. Existing production history receives a separate, private preservation audit during authorized cutover. Tests never access production or real secrets.
 
 ## Chosen scope
+
+**Owner ruling, 2026-12-26 (Mailbox answer, verbatim):** "no shared screens its api and app internals only each app build its own screens to connect"
+
+This overrides the draft and the slice table below wherever they mention shared screens:
+
+- The plugin is the Worker API, the database and a headless Android library (API client, sessions, storage, sync, age/name/family policy). No Compose screens, `ServiceTheme`, `ServiceHost` or `A/ui/` (G3 table and exit, `A/ui/*` placement rows).
+- Each game builds its own screens in its own repo. Star Sling keeps its screens and builds account and recovery screens from its approved `accounts-*.html`; Math Hyperdrive designs its own under `dk-1d117372`.
+- S0 is dropped and its mockups are removed (history: commit `58c6539`).
+- The public deletion-request web page stays in S4: the API service serves it, it is not an app screen (lead reading of the ruling).
+- Family boards across games and under-13 recoverable accounts were not answered; the defaults below still apply.
 
 Lead decision after the plan trimmer, 2026-12-26. It overrides every section below; where the draft and this section disagree, build this. Nothing is built yet.
 
@@ -21,7 +32,6 @@ Lead decision after the plan trimmer, 2026-12-26. It overrides every section bel
 
 | # | Slice (draft section) | Contents | Why |
 |---|---|---|---|
-| S0 | Mockups (G3 table) | Only new or changed screens, phone and desktop, on top of Star Sling's approved `accounts-*.html`: shared theming incl. Math Hyperdrive, second-game enrollment, shared-account deletion. Starts now. | Owner approval gates all UI. |
 | S1 | Move the Worker (G1 + G2) | After Star Sling release 1 cutover: Worker, migrations (same bytes) and `scripts/cloudflare/` move here largely as they are. Empty-D1 to full chain proven on staging, live preservation gate, one transfer of deploy authority. `/v2` stays as the family API. | One authority, lowest risk to live data. |
 | S2 | Android library (G3) | Age, names and family behaviour move into the module; Star Sling consumes it, with upgrade-over, database preservation and child-sentinel checks. Ships with S3 to S4, no separate release. | Both games need it. |
 | S3 | Accounts, recovery, saves (G4 + G5.1-3, 5) | Google or recovery key, profile attachment, all players restored, device revocation, rotating refresh credentials, sign-out everywhere, key rotation (approved A6/A7). | Star Sling release 2. |
@@ -29,7 +39,7 @@ Lead decision after the plan trimmer, 2026-12-26. It overrides every section bel
 | S5 | World (G7) | Opt-in, word-builder, server-checked ranked attempt, top 100 plus own rank by indexed query, report and operator removal. | Ask 3. |
 | S6 | Math Hyperdrive adoption (G10) | Kept; its detail gets its own plan under `dk-1d117372` when it starts, including game scoping of family boards. | Asks 1 to 3 are checked on both games. |
 
-While S1 waits on the release 1 cutover: S0, the library skeleton and the Worker package skeleton may proceed.
+While S1 waits on the release 1 cutover: the library skeleton and the Worker package skeleton may proceed.
 
 **Amendments to the draft**
 
@@ -50,7 +60,7 @@ While S1 waits on the release 1 cutover: S0, the library skeleton and the Worker
 
 **Kept unchanged:** exact historical migrations, private export and Time Travel bookmark, before/after inventory comparison, rollback rehearsal, legacy wire-format tests, the three product validations (baselines measured before the first developer dispatch of their slice).
 
-**Open for the owner (defaults apply until answered; neither blocks S0 to S2)**
+**Open for the owner (defaults apply until answered; neither blocks S1 or S2)**
 
 1. Does a family board span games? Default: the account and recovery are shared, board membership is per game and joining in a second game is explicit.
 2. May an under-13 device hold a recoverable account in release 2? Default: yes within the closed family, as Star Sling's approved plan has it; no outside households before the consent review.

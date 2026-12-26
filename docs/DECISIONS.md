@@ -6,3 +6,7 @@
   until Kotlin exists.
 
 Product design decisions are open until the plan is chosen.
+
+## 2026-12-26: no shared screens (owner)
+
+"no shared screens its api and app internals only each app build its own screens to connect". The plugin ships the Worker API, database and a headless Android library; each game builds its own screens.
