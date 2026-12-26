@@ -1,6 +1,7 @@
 package com.dirtyredz.gameservices.sharing
 
 import android.content.Context
+import com.dirtyredz.gameservices.accounts.CredentialStore
 import com.dirtyredz.gameservices.players.*
 import com.dirtyredz.gameservices.scores.*
 
@@ -57,7 +58,8 @@ interface BoardData : AutoCloseable {
 class AndroidFamilyStorage(context: Context) : FamilyStorage {
     private val app = context.applicationContext
     private val prefs = context.getSharedPreferences("device", Context.MODE_PRIVATE)
-    override val token get() = prefs.getString("token", null)
+    private val credentials = CredentialStore(app, "star-sling")
+    override val token get() = credentials.token
 
     override fun open(database: String): BoardData = object : BoardData {
         private val store = ScoreStore(app, database)
@@ -87,9 +89,7 @@ class AndroidFamilyStorage(context: Context) : FamilyStorage {
             prefs.getBoolean("family", true), prefs.getBoolean("originalFamily", legacy))
     }
 
-    override fun register(value: String) {
-        check(prefs.edit().putBoolean("legacy", prefs.getBoolean("legacy", false)).putLong("board", -1).putString("token", value).commit())
-    }
+    override fun register(value: String) = credentials.register(value)
 
     override fun save(state: Installation) {
         val member = state.membership
