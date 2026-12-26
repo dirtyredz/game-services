@@ -18,8 +18,16 @@ export async function probe(account, token, log, request = fetch) {
     });
   const read = async (path, message) => {
     const response = await get(path);
-    const body = response.ok ? await response.json() : undefined;
-    requireSafe(body?.success === true, message);
+    const body = await response.json().catch(() => undefined);
+    const reasons = (body?.errors ?? []).map((error) => error.message);
+    const detail = [response.status, ...reasons].join(": ");
+    requireSafe(
+      response.ok && body?.success === true,
+      (message + " (Cloudflare HTTP " + detail + ")").replaceAll(
+        token,
+        "[token]",
+      ),
+    );
     return body.result;
   };
   log("Check the token and account");
