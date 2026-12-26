@@ -99,7 +99,14 @@ export async function deploy({ target, sharing }, work, bundle, api, request) {
         databases[0].id === target.uuid,
       "Unexpected Worker database",
     );
-    if (after)
+    if (after) {
+      requireSafe(
+        bindings.some(
+          (b) =>
+            b.type === "plain_text" && b.name === "WORLD" && b.text === "off",
+        ),
+        "World verification failed",
+      );
       requireSafe(
         bindings.some(
           (b) =>
@@ -109,6 +116,7 @@ export async function deploy({ target, sharing }, work, bundle, api, request) {
         ),
         "Sharing verification failed",
       );
+    }
   };
   await check(false);
   const out = join(work.dir, "bundle");
@@ -123,6 +131,7 @@ export async function deploy({ target, sharing }, work, bundle, api, request) {
       bindings: [
         { name: settings.binding, type: "d1", id: target.uuid },
         { name: "BOARD_SHARING", type: "plain_text", text: sharing },
+        { name: "WORLD", type: "plain_text", text: "off" },
       ],
     }),
   );

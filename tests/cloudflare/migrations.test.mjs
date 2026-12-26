@@ -4,10 +4,13 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { unstable_splitSqlQuery as splitSql } from "wrangler";
+import { install, player } from "../worker/accountFixture.ts";
+import { choice } from "../worker/worldFixture.ts";
+import { moderateWorld } from "../../scripts/cloudflare/world.mjs";
 import worker from "../../src/worker/index.ts";
 import { settings } from "../../scripts/cloudflare/targets.mjs";
 
-test("empty local D1 migrates through the complete chain and serves v1 and v2", async (t) => {
+test("empty local D1 migrates through the complete chain and serves v1, v2 and moderated World", async (t) => {
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       script: "export default {}",
@@ -78,4 +81,52 @@ test("empty local D1 migrates through the complete chain and serves v1 and v2", 
     await DB.prepare("SELECT COUNT(*) AS n FROM board_members").first("n"),
     0,
   );
+
+  const a = await install(DB),
+    b = await install(DB);
+  a.config.WORLD = b.config.WORLD = "on";
+  await a.create();
+  await b.create();
+  const { profile } = await a.call("profiles/attach", player);
+  const reporter = (await b.call("profiles/attach", player)).profile;
+  const { alias } = await a.call("world/enroll", { profile, ...choice });
+  await b.call("world/enroll", { profile: reporter, ...choice, color: 1 });
+  const { attempt } = await a.call("world/attempt", { profile, startLevel: 1 });
+  const turn = {
+    profile,
+    attempt,
+    startLevel: 1,
+    rules: 1,
+    score: 3,
+    durationMs: 0,
+  };
+  await a.call("world/submit", turn);
+  await a.call("world/submit", { ...turn, score: 4 }, 409);
+  const report = { profile: reporter, target: alias, reason: "score" };
+  await b.call("world/report", { ...report, reason: "free text" }, 422);
+  await b.call("world/report", report);
+  await b.call("world/report", report);
+  assert.equal(
+    await DB.prepare("SELECT count(*) n FROM world_reports").first("n"),
+    1,
+  );
+  const board = () => b.call("world/standings", { profile: reporter });
+  assert.deepEqual((await board()).top, [
+    { alias, picture: 17, best: 3, rank: 1 },
+  ]);
+  await moderateWorld(DB, "star-sling", profile, alias, "reset");
+  assert.deepEqual((await board()).top, []);
+  await a.call("world/enroll", { profile, ...choice }, 409);
+  const replacement = await a.call("world/enroll", {
+    profile,
+    ...choice,
+    color: 2,
+  });
+  assert.equal((await board()).top[0].best, 3);
+  await assert.rejects(
+    moderateWorld(DB, "star-sling", profile, alias, "remove"),
+  );
+  await moderateWorld(DB, "star-sling", profile, replacement.alias, "remove");
+  await a.call("world/enroll", { profile, ...choice }, 403);
+  assert.deepEqual((await board()).top, []);
 });

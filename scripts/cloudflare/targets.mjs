@@ -66,7 +66,7 @@ migrations_dir = "db/migrations"
 
 [triggers]
 crons = ["${settings.cron}"]
-${sharing ? '\n[vars]\nBOARD_SHARING = "' + sharing + '"\n' : ""}`;
+${sharing ? '\n[vars]\nBOARD_SHARING = "' + sharing + '"\nWORLD = "off"\n' : ""}`;
 }
 export function checkConfig(
   value = readFileSync(join(root, "wrangler.toml"), "utf8"),

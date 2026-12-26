@@ -1,3 +1,4 @@
+import { world } from "./world/enrollment.ts";
 import { access } from "./access.ts";
 import { authenticate, challenge, rotate } from "./credentials.ts";
 import { consent, eligibility, gameId } from "./eligibility.ts";
@@ -17,6 +18,7 @@ export async function expireAccounts(db: D1Database) {
     return;
   const now = Math.floor(Date.now() / 1000);
   await db.batch([
+    db.prepare("DELETE FROM world_attempts WHERE expires<=?").bind(now),
     db.prepare("DELETE FROM challenges WHERE expires<=?").bind(now),
     db
       .prepare("DELETE FROM support_requests WHERE created<=?")
@@ -37,7 +39,7 @@ export async function expireAccounts(db: D1Database) {
 
 export async function accounts(
   request: Request,
-  env: GoogleConfig & { DB: D1Database },
+  env: GoogleConfig & { DB: D1Database; WORLD?: string },
   path: string,
 ) {
   const game = gameId(request.headers.get("X-Game-Id"));
@@ -76,6 +78,8 @@ export async function accounts(
   }
   const current = await session(ctx, request);
   if (!current) return 401;
+  if (path.startsWith("/v3/world/"))
+    return env.WORLD === "on" ? world(current, path, body) : 503;
   switch (path) {
     case "/v3/accounts/devices":
       return devices(current);

@@ -181,6 +181,7 @@ test("staging deploy verifies bindings, sharing, schedule and 401 without migrat
         bindings: [
           { type: "d1", name: "DB", id: staging.uuid },
           { type: "plain_text", name: "BOARD_SHARING", text: "family" },
+          { type: "plain_text", name: "WORLD", text: "off" },
         ],
         enabled: true,
         schedules: [{ cron: "*/5 * * * *" }],

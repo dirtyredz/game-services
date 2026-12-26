@@ -15,3 +15,4 @@ crons = ["*/5 * * * *"]
 
 [vars]
 BOARD_SHARING = "off"
+WORLD = "off"

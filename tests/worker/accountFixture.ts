@@ -14,6 +14,12 @@ export const player = {
 };
 type Payload = Record<string, unknown>;
 type Reply = {
+  alias: string;
+  choice: Payload;
+  maxStart: number;
+  attempt: string;
+  top: { alias: string; best: number; rank: number; picture: number }[];
+  own: { alias: string; best: number; rank: number; picture: number } | null;
   key: string;
   nonce: string;
   account: string;
@@ -33,6 +39,7 @@ type Reply = {
 export async function install(DB: D1Database, game = "star-sling") {
   const env = {
     DB,
+    WORLD: "off",
     GOOGLE_STAR_SLING: "test-star",
     GOOGLE_MATH_HYPERDRIVE: "test-math",
   };
@@ -81,12 +88,13 @@ export async function install(DB: D1Database, game = "star-sling") {
     const { key } = await call("auth/key");
     return { ...(await call("auth/register", { key, saved: true })), key };
   }
-  return { call, create, token };
+  return { call, create, token, config: env };
 }
 
 export async function setup(t: test.TestContext) {
   t.mock.timers.enable({ apis: ["Date"], now: 1800000000000 });
   const { sql, env } = await fixture(t);
   sql.exec(readFileSync("db/migrations/0008_accounts.sql", "utf8"));
+  sql.exec(readFileSync("db/migrations/0009_world.sql", "utf8"));
   return { sql, env, ...(await install(env.DB)) };
 }

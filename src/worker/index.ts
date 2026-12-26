@@ -9,7 +9,11 @@ import { gameId } from "./eligibility.ts";
 import type { GoogleConfig } from "./google.ts";
 import { support } from "./support.ts";
 
-type Env = GoogleConfig & { DB: D1Database; BOARD_SHARING?: string };
+type Env = GoogleConfig & {
+  DB: D1Database;
+  BOARD_SHARING?: string;
+  WORLD?: string;
+};
 const boardPaths = [
   "/v2/board",
   "/v2/board/join",

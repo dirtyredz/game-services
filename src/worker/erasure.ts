@@ -37,10 +37,23 @@ export async function erase(
       .prepare(`DELETE FROM shot_scores WHERE (0,canonical) IN (${entries})`)
       .bind(...args),
   );
-  for (const table of ["profile_entries", "acknowledgements"]) {
+  const players = "SELECT game,id FROM profiles WHERE " + filter;
+  steps.push(
+    db
+      .prepare(
+        `DELETE FROM world_reports WHERE (game,target) IN (${players}) OR (game,reporter) IN (${players})`,
+      )
+      .bind(...args, ...args),
+  );
+  for (const table of [
+    "world_attempts",
+    "world_entries",
+    "profile_entries",
+    "acknowledgements",
+  ]) {
     steps.push(
       db
-        .prepare(`DELETE FROM ${table} WHERE profile IN (${profiles})`)
+        .prepare(`DELETE FROM ${table} WHERE (game,profile) IN (${players})`)
         .bind(...args),
     );
   }

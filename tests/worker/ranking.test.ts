@@ -1,0 +1,85 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { leaders, own } from "../../src/worker/world/ranking.ts";
+import { ranked, choice } from "./worldFixture.ts";
+
+test("indexed top 100, stable ties across the cutoff and exact own competition rank", async (t) => {
+  const { call, profile, sql, run, alias } = await ranked(t);
+  await call("world/submit", await run(0, 0));
+  assert.deepEqual((await call("world/standings", { profile })).own, {
+    alias,
+    best: 0,
+    picture: 17,
+    rank: 1,
+  });
+  for (let i = 0; i < 105; i++) {
+    const game = i === 104 ? "math-hyperdrive" : "star-sling";
+    if (i === 104)
+      sql.exec(
+        "INSERT INTO enrollments SELECT id,'math-hyperdrive' FROM accounts",
+      );
+    sql
+      .prepare(
+        "INSERT INTO profiles SELECT ?,account,?,NULL,NULL,1,1,0,1,0 FROM profiles WHERE id=?",
+      )
+      .run("p" + i, game, profile);
+    sql
+      .prepare(
+        "INSERT INTO world_entries(game,profile,alias,picture,best) VALUES(?,?,?,?,?)",
+      )
+      .run(
+        game,
+        "p" + i,
+        "A" + String(i).padStart(3, "0"),
+        1,
+        i < 99 ? 50 : i < 102 ? 30 : i === 102 ? 1 : i === 103 ? 0 : 9999,
+      );
+  }
+  const result = await call("world/standings", { profile });
+  assert.equal(result.top.length, 100);
+  assert.equal(result.own?.rank, 104);
+  assert.deepEqual(result.top[98], {
+    alias: "A098",
+    picture: 1,
+    best: 50,
+    rank: 1,
+  });
+  assert.deepEqual(result.top[99], {
+    alias: "A099",
+    picture: 1,
+    best: 30,
+    rank: 100,
+  });
+  await call("world/submit", await run(30));
+  const tied = await call("world/standings", { profile });
+  assert.equal(tied.own?.rank, 100);
+  assert.deepEqual(tied.top, result.top);
+  for (const query of [leaders, own]) {
+    const plan = sql
+      .prepare("EXPLAIN QUERY PLAN " + query)
+      .all(...Array(query.split("?").length - 1).fill("star-sling"))
+      .map((row) => row.detail)
+      .join(" ");
+    assert.match(
+      plan,
+      /SEARCH world_entries USING (COVERING )?INDEX world_rank/,
+    );
+    assert.doesNotMatch(plan, /SCAN |TEMP B-TREE/);
+    if (query === own) assert.match(plan, /best>\?/);
+  }
+});
+
+test("withdrawal frees the alias and invalidates issued runs and unlocks", async (t) => {
+  const { call, profile, run, start } = await ranked(t);
+  await call("world/submit", await run());
+  const pending = await run();
+  await call("world/withdraw", { profile });
+  await call("world/standings", { profile }, 403);
+  await call("world/enroll", { profile, ...choice });
+  await call("world/submit", pending, 409);
+  await start(2, 422);
+  assert.deepEqual(await call("world/standings", { profile }), {
+    top: [],
+    own: null,
+  });
+});

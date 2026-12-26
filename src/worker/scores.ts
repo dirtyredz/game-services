@@ -28,7 +28,11 @@ function validTotal(score: number, duration: number, carried = 0) {
 }
 
 // Timing 6 (v0.1.5) may start above level 1; only levels played take time.
-function validCarried(score: number, duration: number, startLevel: unknown) {
+export function validCarried(
+  score: number,
+  duration: number,
+  startLevel: unknown,
+) {
   if (typeof startLevel !== "number" || !Number.isInteger(startLevel))
     return false;
   const carried = 30 * (startLevel - 1);

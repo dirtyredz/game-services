@@ -76,6 +76,7 @@ const api = (d1) => async (url, options) => {
         bindings: [
           { type: "d1", name: "DB", id: staging.uuid },
           { type: "plain_text", name: "BOARD_SHARING", text: "off" },
+          { type: "plain_text", name: "WORLD", text: "off" },
         ],
       }
     : path.endsWith("/subdomain")
