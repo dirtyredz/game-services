@@ -1,0 +1,7 @@
+# .gitignore is honoured automatically by prettier 3; this covers the rest.
+package-lock.json
+docket.json
+docs/items/
+docs/plans/
+# Docket owns this file's snippet.
+AGENTS.md

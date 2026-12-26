@@ -5,3 +5,16 @@
 docs/plans/*.events.jsonl
 docs/plans/*.job.json
 docs/plans/*.stderr.log
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+.gradle/
+.kotlin/
+build/
+local.properties
+*.jks
+*.keystore
+*.p12
+*.apk
+.env*

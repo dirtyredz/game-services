@@ -1,0 +1,17 @@
+{
+  "name": "game-services",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "oxlint --no-error-on-unmatched-pattern",
+    "lint:fix": "oxlint --fix --no-error-on-unmatched-pattern",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check:unused": "knip"
+  },
+  "devDependencies": {
+    "knip": "6.45.1",
+    "oxlint": "1.89.0",
+    "prettier": "3.9.10"
+  }
+}
