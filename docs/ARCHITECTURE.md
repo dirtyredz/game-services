@@ -1,9 +1,16 @@
 # Architecture
 
-Nothing is built yet. Intended pieces (provisional until the plan is chosen):
+Each game owns its screens. The Android library exposes only
+`com.dirtyredz.gameservices.GameServicesConfig`, which holds the game's ID. It performs no I/O.
 
-- Android client library (Kotlin), used inside each game's app.
-- Worker API (TypeScript).
-- D1 database, changed only through migrations.
+The Worker registers devices at `/v1/devices`. It authenticates `/v2` requests against D1 and derives board membership from the device. The board handlers manage invitations, terms and membership. Scores, pictures and moderation use that board context. The scheduled handler expires invitations and rate limits.
 
-Flows will be described here as they are built.
+Migration 0008 adds game-bound installation consent, shared credentials and explicit per-game enrollments. The account's game records its origin. Session, profile and receipt queries use the enrollment. Existing device hashes remain Star Sling credentials. Math Hyperdrive hashes include a game prefix.
+
+For v3, resolve eligibility before the session. Protected batches check the installation revision and active token again inside D1. A failed named CHECK rolls back the batch. Save receipts commit with the profile revision. Erasure follows only explicit profile-to-board links, then removes dependent records before their parents. The scheduled handler also expires proofs, credentials and public request references. See [the game API](API.md).
+
+Migration 0009 separates World entries from saves. An issued attempt records game, profile, session, device, rules, start and expiry. D1 checks the binding and elapsed time in the batch that commits the maximum and receipt. Scheduled cleanup removes expired attempts. The ranking index orders visible bests descending and aliases ascending. Own rank counts strictly better scores in that game plus one.
+
+Operators review `world_reports` against `world_entries` by game and target profile. With a trusted D1 binding, call `moderateWorld(db, game, profile, alias, action)` in `scripts/cloudflare/world.mjs`. Both actions require the reviewed alias still to match and clear attempts and reports against the entry. `reset` hides the score until a different alias is chosen. `remove` clears the score and suspends that profile. No public route grants operator powers.
+
+`wrangler.toml` keeps `BOARD_SHARING` off. The Cloudflare runner builds previews from committed Worker and SQL blobs. Its CLI has no remote transport or enrollment authority.

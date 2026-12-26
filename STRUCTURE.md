@@ -1,17 +1,21 @@
 # game-services
 
-Shared game services for Star Sling, Math Hyperdrive and later games. No product code yet.
+Shared game services for Star Sling, Math Hyperdrive and later games.
 See `docs/`. Work items: Docket (`dk`, see AGENTS.md).
 
 ## Layout
 
-Provisional: the product directories are the expected shape until a plan in `docs/plans/` is chosen.
-Only `docs/` and `scripts/owner/` exist today.
-
-- `src/worker/` (provisional): TypeScript Cloudflare Worker API.
-- `db/migrations/` (provisional): ordered D1 SQL.
-- `src/android/` (provisional): Kotlin Android client library and its Gradle build.
-- `tests/worker/` (provisional): API tests.
+- `src/worker/index.ts` is the Worker entry. Root `package.json` and `tsconfig.json` cover it
+  and the Node tests in `tests/worker/`.
+- In `src/worker/`, `accounts.ts` routes v3. `eligibility.ts` and `sessions.ts` enforce
+  installation and account scope. `credentials.ts` and `google.ts` handle proofs.
+  `saves.ts` and `progress.ts` own profiles and game rules. `erasure.ts` owns deletion
+  and `support.ts` serves public request forms. `world/` owns opt-in, aliases, ranked attempts and standings. See `docs/API.md`.
+- `src/android/` is a standalone Gradle build. Its `game-services/` module holds the headless
+  Kotlin library in `src/main/kotlin/` and JVM tests in `src/test/kotlin/`.
+- `anu.commands.json` defines the Android fast gate.
+- `db/migrations/` holds the ordered D1 SQL chain. `wrangler.toml` binds a local database.
+- `scripts/cloudflare/` holds the guarded runner. `tests/cloudflare/` covers its offline commands, synthetic remote responses and the empty D1 migration test.
 - `scripts/owner/`: owner-run PowerShell steps; `owner-run.ps1` is copied verbatim (1.0.0) from
   `~/.claude/templates/scripts`.
 - `docs/mockups/`: reference screen sheets for game teams; not built here.

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "templates": [
+    {
+      "template": "gradle",
+      "profile": "android36-jdk21",
+      "wrapper": "src/android/gradlew.bat",
+      "project": "src/android",
+      "commands": {
+        "fastCheck": {
+          "tasks": ["fastCheck"],
+          "description": "Run library JVM tests and assemble the debug AAR",
+          "timeoutSeconds": 1800
+        }
+      },
+      "reportPaths": [
+        "src/android/game-services/build/test-results",
+        "src/android/game-services/build/reports",
+        "src/android/game-services/build/outputs/aar"
+      ]
+    }
+  ]
+}
