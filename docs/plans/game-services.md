@@ -40,7 +40,12 @@ Lead decision after the plan trimmer, 2026-12-26. It overrides every section bel
 | S5 | World (G7) | Opt-in, word-builder, server-checked ranked attempt, top 100 plus own rank by indexed query, report and operator removal. | Ask 3. |
 | S6 | Math Hyperdrive adoption (G10) | Kept; its detail gets its own plan under `dk-1d117372` when it starts, including game scoping of family boards. | Asks 1 to 3 are checked on both games. |
 
-While S1 waits on the release 1 cutover: the library skeleton and the Worker package skeleton may proceed.
+**Parallel build (amended 2026-12-26, Skippy: owner wants the plugin ASAP).** S1 gates only Star Sling's live database and deploy authority. Now:
+
+- Wave 1: (a) Worker import: copy Star Sling's Worker, migrations (same bytes), tests and `scripts/cloudflare/` here from a recorded commit, re-pinned at cutover; (b) headless family, age and name behaviour in the library (S2).
+- Wave 2: accounts, recovery and deletion API (S3, S4), World API (S5) on (a); account and World client on (b).
+- Tests run locally (miniflare/wrangler local) and on a game-services staging D1, synthetic data only, never Star Sling live. Android compiles on ANU only.
+- Validation: the new account, deletion and World behaviour has no pre-change build, so its baseline is "capability absent". The family preservation baseline is still measured before the S1 live cutover.
 
 **Amendments to the draft**
 
