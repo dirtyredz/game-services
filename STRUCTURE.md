@@ -10,7 +10,7 @@ See `docs/`. Work items: Docket (`dk`, see AGENTS.md).
 - In `src/worker/`, `accounts.ts` routes v3. `eligibility.ts` and `sessions.ts` enforce
   installation and account scope. `credentials.ts` and `google.ts` handle proofs.
   `saves.ts` and `progress.ts` own profiles and game rules. `erasure.ts` owns deletion
-  and `support.ts` serves public request forms. See `docs/API.md`.
+  and `support.ts` serves public request forms. `world/` owns opt-in, aliases, ranked attempts and standings. See `docs/API.md`.
 - `src/android/` is a standalone Gradle build. Its `game-services/` module holds the headless
   Kotlin library in `src/main/kotlin/` and JVM tests in `src/test/kotlin/`.
 - `anu.commands.json` defines the Android fast gate.

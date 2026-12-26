@@ -1,4 +1,4 @@
-# Account and recovery API
+# Account, recovery and World API
 
 Each game supplies its own screens. Keep guest play offline. Register only after a deliberate online action. The Worker has no production audience configured here.
 
@@ -21,7 +21,7 @@ Each game supplies its own screens. Keep guest play offline. Register only after
 | `/v3/accounts/enroll` | Same proof as recovery, after explicit approval   | Adds this game to an existing account and returns a session. Other games' players stay private.                                                 |
 | `/v3/auth/refresh`    | `{refresh}`                                       | Returns a replacement session pair. Serialize refresh and replace both tokens together. A lost response requires recovery.                      |
 
-Age is `unknown` (also skipped), `under13`, `13-17` or `18+`. Unknown age or withdrawn save consent disables account operations. Under 13 can recover saves but always receives `world:false`. The World bit records permission only. No World routes are available. Legacy family membership remains separate.
+Age is `unknown` (also skipped), `under13`, `13-17` or `18+`. Unknown age or withdrawn save consent disables account operations. Under 13 can recover saves but always receives `world:false`. The World bit records permission only. World enrollment is separate for each profile. Legacy family membership remains separate.
 
 Challenges expire after five minutes. Request a new nonce for each Google attempt. A valid but unrecognized credential returns 401 `switch_credential`. Offer account switching. A known account missing this game returns 409 `enrollment_required`. Explain participation and request a new proof before enrollment.
 
@@ -63,6 +63,25 @@ All routes in this table require a session except leaving the board. From revoke
 | `/v3/accounts/delete`              | `{confirm:"account"}`                   | Erases shared credentials and all enrollments, players and attributed entries. Revokes linked installations across games. |
 
 Deletion returns `{deleted: scope}` on commit. Clear local caches and pending uploads for that scope. A repeated request with revoked credentials is refused. After a lost response, reconcile by recovery before retrying. Shared boards survive. Unattributed historical entries require support review.
+
+## World
+
+All routes below are POST under `/v3/world/` with the installation and session headers above. Only Star Sling devices with age 13+ and World permission can participate. The Worker requires `WORLD=on` and defaults to off (503). Clear standings on loss of eligibility, sign-out or switch-off. Changing device permission does not withdraw a profile on other devices.
+
+| Route       | Input                                                 | Result                                                                                                                                                                                       |
+| ----------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preview`   | `{}` to reroll or `{color,object,number}`             | `{colors,objects,choice,alias}`. Use zero-based word indices and an integer 0?999. No reservation.                                                                                           |
+| `status`    | `{profile}`                                           | `{enrolled,alias,picture,best,maxStart}`. Missing fields of an unenrolled entry are null.                                                                                                    |
+| `enroll`    | `{profile,optIn:true,color,object,number,picture}`    | `{alias,picture}`. Use picture ID 0?17. On 409 check status before choosing another alias.                                                                                                   |
+| `attempt`   | `{profile,startLevel}`                                | `{attempt,startLevel,rules:1,expires}`. Issue before starting play.                                                                                                                          |
+| `submit`    | `{profile,attempt,startLevel,rules,score,durationMs}` | `{attempt,best,maxStart}` at acceptance. Identical retries return the original receipt until expiry.                                                                                         |
+| `standings` | `{profile}`                                           | `{top,own}`. Up to 100 rows and the selected player's row even outside the page. Each contains only `{alias,picture,best,rank}`. A player without an accepted score has null own and no row. |
+| `report`    | `{profile,target,reason}`                             | Use another ranked alias as target and `alias` or `score` as reason. Returns `{reported:true}`.                                                                                              |
+| `withdraw`  | `{profile}`                                           | `{withdrawn:true}` removes the entry, reports and attempts. Rejoining starts from zero.                                                                                                      |
+
+An enrolled player starts at levels 1 through floor(accepted World best / 30) + 1, initially 1. Score includes 30 points per skipped level and cannot exceed 9,999. Each full new stack requires 2,500 ms. Integer active duration must fit within server elapsed time. Personal and family records never unlock starts.
+
+Persist completed submissions until acknowledged or expired (30 minutes from issue). Refresh access within the same session. A new sign-in invalidates outstanding attempts. Keep rejected turns locally. A mismatched, consumed or expired attempt returns 409 and invalid scoring returns 422. Use status after a lost acknowledgement before attempting a newly unlocked level.
 
 ## Public requests
 
