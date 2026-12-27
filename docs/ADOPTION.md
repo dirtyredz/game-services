@@ -70,6 +70,10 @@ with a permanent removal flag. Missing names remain recoverable. Never log token
 
 ## Accounts and recovery
 
+**S1 serves Family only.** The deployed Worker answers 404 to account and World routes, which
+are enabled only in tests. Treat the account and World integration below as test-only until a
+later release opens them.
+
 Use one client per game in the application process. Give each environment its own
 application storage and HTTPS origin. Opening does no registration. The Android
 account code implements [v3](API.md) directly. No additional Star Sling code was

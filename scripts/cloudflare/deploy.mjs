@@ -1,66 +1,23 @@
-import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { devNull } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import {
   root,
-  account,
   live,
   staging,
   settings,
   requireSafe,
   checkConfig,
 } from "./targets.mjs";
-
-export function childEnv(token) {
-  const env = {
-    CI: "true",
-    WRANGLER_SEND_METRICS: "false",
-    WRANGLER_WRITE_LOGS: "false",
-    CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false",
-  };
-  for (const key of [
-    "SystemRoot",
-    "TEMP",
-    "TMP",
-    "LOCALAPPDATA",
-    "USERPROFILE",
-    "HOME",
-    "PATH",
-  ])
-    if (process.env[key]) env[key] = process.env[key];
-  if (token)
-    Object.assign(env, {
-      CLOUDFLARE_ACCOUNT_ID: account,
-      CLOUDFLARE_API_TOKEN: token,
-    });
-  return env;
-}
-export function wrangler({ dir, file }, args, token, spawn = spawnSync) {
-  const result = spawn(
-    process.execPath,
-    [
-      join(root, "node_modules/wrangler/bin/wrangler.js"),
-      ...args,
-      "--config=" + file,
-      "--env-file=" + devNull,
-    ],
-    {
-      cwd: dir,
-      env: childEnv(token),
-      stdio: ["ignore", "pipe", "pipe"],
-      windowsHide: true,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-    },
-  );
-  requireSafe(result.status === 0, "Wrangler failed");
-  return result.stdout;
-}
+import { wrangler } from "./wrangler.mjs";
 
 const base = "32149376c384b2e6788732e8e6865f3430f1f0d7";
 const record = (target) => join(root, ".tmp", target.name + "-old-version");
+// The version this runner last activated on production; anything else is drift.
+const latest = (file) => file + ".latest";
+function remember(target, file, id) {
+  if (target === live) writeFileSync(latest(file), id);
+}
 const scriptPath = (target) => "/workers/scripts/" + target.name;
 async function serving(target, api) {
   const path = scriptPath(target);
@@ -149,6 +106,7 @@ export async function rollback(
       current.sharing === (target === live ? "family" : "on"),
     "Rollback verification failed",
   );
+  remember(target, file, version);
   await probe(target, request, "/v2/scores", 401);
 }
 async function activate(target, version, api) {
@@ -192,7 +150,7 @@ function script(target, source, more) {
   return body;
 }
 
-async function upload(target, api, body) {
+async function upload(target, api, body, file) {
   const { id } = await api(scriptPath(target) + "/versions", {
     method: "POST",
     body,
@@ -201,11 +159,12 @@ async function upload(target, api, body) {
   await activate(target, id, api);
   const current = await serving(target, api);
   requireSafe(current.id === id, "Uploaded version is not serving");
+  remember(target, file, id);
   return current;
 }
-export async function maintain(target, api, request) {
+export async function maintain(target, api, request, file = record(target)) {
   await serving(target, api);
-  await upload(target, api, script(target, maintenance));
+  await upload(target, api, script(target, maintenance), file);
   await probe(target, request, "/v2/scores", 503);
 }
 
@@ -219,13 +178,22 @@ export async function deploy(
 ) {
   const path = scriptPath(target);
   const previous = await serving(target, api);
-  if (target === live)
-    requireSafe(
-      existsSync(file) &&
+  if (target === live) {
+    requireSafe(existsSync(file), "Expected recorded Family baseline");
+    // The first cutover replaces the pinned Family version; later releases
+    // replace whatever this runner last activated.
+    if (existsSync(latest(file)))
+      requireSafe(
+        previous.id === readFileSync(latest(file), "utf8"),
+        "Expected the last activated version",
+      );
+    else
+      requireSafe(
         previous.id === readFileSync(file, "utf8") &&
-        previous.sharing === "family",
-      "Expected recorded Family baseline",
-    );
+          previous.sharing === "family",
+        "Expected recorded Family baseline",
+      );
+  }
   const out = join(work.dir, "bundle");
   bundle(["deploy", "--dry-run", "--outdir=" + out]);
   const body = script(target, readFileSync(join(out, "index.js")), {
@@ -234,7 +202,7 @@ export async function deploy(
       { name: "WORLD", type: "plain_text", text: "off" },
     ],
   });
-  const current = await upload(target, api, body);
+  const current = await upload(target, api, body, file);
   requireSafe(
     current.world === "off" && current.sharing === sharing,
     "Worker settings verification failed",

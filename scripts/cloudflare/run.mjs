@@ -17,7 +17,8 @@ import {
   migrate,
   tableNames,
 } from "./data.mjs";
-import { deploy, rollback, versions, maintain, wrangler } from "./deploy.mjs";
+import { deploy, rollback, versions, maintain } from "./deploy.mjs";
+import { wrangler } from "./wrangler.mjs";
 
 export function parse(argv) {
   const args = [...argv];
@@ -140,9 +141,8 @@ export async function run(
       backup(plan.output, (file) =>
         remote(["d1", "export", target.name, "--remote", "--output=" + file]),
       );
-    const upload = () =>
-      deploy(plan, work, (args) => launch(work, args), api, request);
-    if (verb === "deploy") await upload();
+    if (verb === "deploy")
+      await deploy(plan, work, (args) => launch(work, args), api, request);
     if (verb === "moderate") return runModeration(plan.args, rows);
     if (verb === "inventory") return inventory(tableNames(rows), rows);
     if (verb === "maintenance") await maintain(target, api, request);

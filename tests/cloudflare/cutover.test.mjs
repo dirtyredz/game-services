@@ -243,3 +243,65 @@ test("a probe waits out the previous version still serving at the edge", async (
   await maintain(staging, api, async () => ({ status: answers.shift() }));
   assert.equal(answers.length, 0);
 });
+
+test("production releases follow their own serving version and refuse drift", async () => {
+  await workspace(
+    { target: live, verb: "deploy", sharing: "family" },
+    async (work) => {
+      const file = join(work.dir, "baseline");
+      let current = old,
+        uploads = 0;
+      const api = async (path, options) => {
+        if (path.endsWith("/versions")) return { id: "release-" + ++uploads };
+        if (options) {
+          current = JSON.parse(options.body).versions[0].version_id;
+          return {};
+        }
+        const vars = [
+          { name: "BOARD_SHARING", type: "plain_text", text: "family" },
+          ...(current === old
+            ? []
+            : [{ name: "WORLD", type: "plain_text", text: "off" }]),
+        ];
+        return {
+          deployments: [
+            { versions: [{ version_id: current, percentage: 100 }] },
+          ],
+          resources: {
+            bindings: [{ name: "DB", type: "d1", id: live.uuid }, ...vars],
+          },
+          enabled: false,
+          schedules: [{ cron: "*/5 * * * *" }],
+        };
+      };
+      const request = async (url) => ({
+        status: url.endsWith("/v2/scores") ? 401 : 404,
+      });
+      const release = () =>
+        deploy(
+          { target: live, sharing: "family" },
+          work,
+          () => {
+            mkdirSync(join(work.dir, "bundle"), { recursive: true });
+            writeFileSync(join(work.dir, "bundle/index.js"), "bundle");
+          },
+          api,
+          request,
+          file,
+        );
+      await versions(live, api, file);
+      await release();
+      await release();
+      assert.equal(current, "release-2");
+      current = "dashboard-edit";
+      await assert.rejects(release(), /Expected/);
+      await assert.rejects(
+        rollback(live, "release-1", api, request, file),
+        /recorded/,
+      );
+      await rollback(live, old, api, request, file);
+      await release();
+      assert.equal(current, "release-3");
+    },
+  );
+});

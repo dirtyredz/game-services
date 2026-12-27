@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { devNull } from "node:os";
 import { parse, run } from "../../scripts/cloudflare/run.mjs";
-import { wrangler } from "../../scripts/cloudflare/deploy.mjs";
+import { wrangler } from "../../scripts/cloudflare/wrangler.mjs";
 import {
   commit,
   account,

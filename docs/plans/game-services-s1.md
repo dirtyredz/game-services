@@ -56,7 +56,7 @@ Each is `node scripts/cloudflare/run.mjs <arguments>`, run first without `--live
 **B. Cutover, from `C:\Users\dirty\projects\game-services` (planned interface, runnable once built):**
 
 1. `versions --live` (still `OLD_VERSION`, D1 `042df20f-2b0c-4933-87b4-bfa70fa54495`, `BOARD_SHARING=family`; stop on drift)
-2. `inventory --live` (ledger `F,N` under (a), `F` under (b); stop otherwise)
+2. `inventory --live` (ledger `F,N`, that is through 0007; the runner refuses production migration without it; stop otherwise)
 3. `bookmark --live`
 4. `export --output C:\private\game-services\s1\cutover-before.sql --live`
 5. `node scripts/cloudflare/rehearse.mjs C:\private\game-services\s1\cutover-before.sql` (local, no token; stop on any difference)
@@ -66,7 +66,7 @@ Each is `node scripts/cloudflare/run.mjs <arguments>`, run first without `--live
 9. `versions --live`, `inventory --live`; existing family phone and wall still show their names, bests and pictures
 10. `export --output C:\private\game-services\s1\cutover-after.sql --live`, then `node scripts/cloudflare/rehearse.mjs C:\private\game-services\s1\cutover-before.sql C:\private\game-services\s1\cutover-after.sql`
 
-**Stop and rollback:** section C below, with `versions` and `inventory` in place of `inspect`: `rollback OLD_VERSION --live` if data is intact; `maintenance --live` and escalate if it is not. D1 is never rewound in an ordinary rollback.
+**Stop and rollback:** section C below: `rollback OLD_VERSION --live` if data is intact; `maintenance --live` and escalate if it is not. The runner records what it last activated in `.tmp/star-sling-old-version.latest` and later deploys require it to be serving. D1 is never rewound in an ordinary rollback.
 
 ## Goal
 
@@ -143,8 +143,8 @@ Pin the existing resources.
 Retain the account ID from Star Sling's pinned `targets.mjs`, binding `DB`, compatibility date `2026-06-01`, five-minute cron, disabled preview URLs and `WORLD=off`. Preserve the existing custom domain without reconciling routes during upload.
 
 - Restore the checked-in Node runner's fetch and Wrangler transports. Retain committed-blob snapshots, source allowlist, fixed account, sanitized child environment, disabled Wrangler logging and metrics, no redirects, private output-path checks and clean production `HEAD == origin/main`. No arbitrary SQL, target, URL or live `--ref`.
-- Add `inspect` for read-only deployment traffic, effective settings, D1 identity, ordered full migration filenames and schema checks. Print only nonpersonal operational facts. Add `maintenance` using the F3 503 Worker and confirmed 100% activation.
-- Keep `staging create` as verification of the existing pinned D1. Permit explicit staging-only `bootstrap` for the first Worker deployment when the script is confirmed absent, using fixed generated config and the approved committed release snapshot. Reject missing production scripts, ambiguous API failures, mismatched bindings and replacements.
+- `versions` and `inventory` are the read-only checks; `maintenance` uses the F3 503 Worker and confirmed 100% activation.
+- Keep `staging create` as verification of the existing pinned D1.
 - Pin every historical migration by full filename and SHA-256, including applied files. Preserve the two distinct 0005s. Remove `--release-0006`. Never permit an existing production ledger ending before 0006.
 
 Migration policy, where `F` means the seven exact files through `0006_private_boards.sql`, `N` is 0007, `A` is 0008 and `W` is 0009.
@@ -153,7 +153,7 @@ Migration policy, where `F` means the seven exact files through `0006_private_bo
 |---|---|
 | Empty isolated database | Prove the complete canonical `F,N,A,W` chain. |
 | Existing game-services staging `F,A,W` | Apply `N` alone. Accept resulting `F,A,W,N` on this UUID only. |
-| Production `F` | Apply `N,A,W` in canonical order. |
+| Production `F` | Stop. The released roster (0007) must be applied first. |
 | Production `F,N` | Verify the exact roster schema, then apply `A,W`. |
 | Canonical completed history or approved staging completed history | No-op. |
 | Any unexpected gap, duplicate, reordered file, unknown file or ledger/schema disagreement | Stop before mutation. Inspect partial operations before any retry. |
@@ -166,22 +166,7 @@ Apply 0008 and 0009 together as already committed additive schema. They remain d
 
 Complete the separate enrollment follow-up or confirm an already working vault item first. Verify actual Worker editing rights. Enrollment's D1 read probe alone does not establish deployment permission.
 
-Use the command convention in Verification. `BASE` is the full game-services `3214937` SHA above. `CANDIDATE` is the reviewed integrated S1 commit.
-
-| Order | Runner arguments, executed after preview | Expected result |
-|---|---|---|
-| 1 | `staging create --live` | Existing pinned D1 verified. |
-| 2 | `staging inspect --live` | Exact `F,A,W` history, correct environment, Worker state established. |
-| 3 | `staging bootstrap --ref BASE --sharing on --live` | Only if absent. Deploy the release Family baseline to the isolated target. Otherwise use `staging deploy --ref BASE --sharing on --live` after verifying the existing binding. |
-| 4 | `staging versions --live` | Record the full baseline version as `STAGE_OLD`. |
-| 5 | `staging inventory --live`, `staging bookmark --live` | Baseline after the validator earns scores and selects pictures. |
-| 6 | `staging migrate --ref CANDIDATE --live` | Exactly 0007 appended. |
-| 7 | `staging inspect --live`, `staging inventory --live` | `F,A,W,N`, unchanged Family data, initially empty new roster table. |
-| 8 | `staging deploy --ref CANDIDATE --sharing on --live` | Candidate at 100%, expected binding, cron and denied-path probes. |
-| 9 | `staging inventory --live` | Validator confirms real gameplay, including a higher best and unplayed names. |
-| 10 | `staging maintenance --live`, `staging rollback STAGE_OLD --live` | Confirm 503 first, then the recorded Family version at 100%. Existing earned bests and pictures survive. |
-| 11 | `staging deploy --ref CANDIDATE --sharing family --live`, `staging inventory --live` | Roster returns unchanged, including records the old version could not display. |
-| 12 | `staging deploy --ref CANDIDATE --sharing off --live` | Return staging to its documented default, World still off. |
+The rehearsal commands are step 4 of [Chosen scope](#what-gets-built). `BASE` is the full game-services `3214937` SHA above; `CANDIDATE` is the reviewed integrated S1 commit.
 
 Use staging `on` only for isolated board creation. For board 0, use the existing guarded `staging moderate devices --live` and `staging moderate admit <id> --live` on newly registered synthetic installations. Keep IDs private.
 
@@ -250,40 +235,11 @@ All executions, reads included, go through ordinary `mcp__onepassword-vault__run
 
 No token fallback between targets. No shell secret injection, FCC credential, personal OAuth or credentials on ANU. The production account and Worker already exist. The separate Game Services token's broad bootstrap grant must be narrowed to its authorized Workers after creation, coordinated with `dk-86386f99`.
 
-### A. Initial production evidence, before developer dispatch
+### A and B. Production commands
 
-After the lead reports these exact commands to Skippy, use the existing clean Star Sling checkout and its credential.
+The baseline (A) and cutover (B) commands are in [Exact live commands](#exact-live-commands).
 
-| Order | Arguments | Expected evidence |
-|---|---|---|
-| A1 | `versions --live` | Latest deployment has one version at 100%, matching `cde1be8d`. Record its full UUID as `OLD_VERSION`. |
-| A2 | `inventory --live` | Existing score and picture counts and digests. |
-| A3 | `moderate names 0 --live` | All names, bests and effective pictures privately recorded. |
-| A4 | `moderate members 0 --live` | Current membership privately recorded. |
-| A5 | `bookmark --live` | Valid Time Travel bookmark privately recorded. |
-| A6 | `export --output C:\private\game-services\s1\baseline.sql --live` | New nonempty private export. |
-
-The validator inspects the export offline in an isolated database, including `d1_migrations` and `sqlite_master`, where available. Confirm whether `0007_family_names.sql` and its exact table definition exist. If export metadata is incomplete, the transferred runner's B1 inspection must resolve it before mutation. Never treat an absent export field as evidence of an unapplied migration.
-
-### B. Production quiet window, after exclusive transfer
-
-Use the game-services checkout and transferred Star Sling credential. The following is the exact primary execution order after previews.
-
-| Order | Arguments | Expected result and gate |
-|---|---|---|
-| B1 | `inspect --live` | Same full `OLD_VERSION` serving 100%, exact account, hostname, D1, cron and `BOARD_SHARING=family`. Actual ledger is `F` or verified `F,N`. Stop on unexplained drift. |
-| B2 | `inventory --live` | Complete current private Family inventory. Reconcile legitimate play since A. |
-| B3 | `bookmark --live` | Record a fresh `MARK` and timestamp privately. |
-| B4 | `export --output C:\private\game-services\s1\cutover-before.sql --live` | Full private export, new path, nonempty and readable. |
-| B5 | `migrate --live` | Only the approved pending suffix. No 0006 or historical replay. |
-| B6 | `inspect --live` | Exact canonical ten-file history and expected new schemas. |
-| B7 | `inventory --live` | All protected rows equal B2. Newly introduced tables empty. |
-| B8 | `deploy --sharing family --live` | Reviewed SHA, `WORLD=off`, correct bindings, unchanged route, cron, workers.dev disabled, one uploaded version at 100%, unauthenticated scores return 401. |
-| B9 | `inspect --live` | Verify the exact returned deployment UUID, settings and ledger again. |
-| B10 | `inventory --live` | No unexplained losses, changes or new account/World records. |
-| B11 | `export --output C:\private\game-services\s1\cutover-after.sql --live` | Independent final offline comparison against B4. |
-
-Between B4 and B5, run the updated rehearsal locally without a token:
+Between cutover steps 4 and 6, run the updated rehearsal locally without a token:
 
 ```powershell
 node scripts/cloudflare/rehearse.mjs C:\private\game-services\s1\cutover-before.sql
@@ -291,9 +247,9 @@ node scripts/cloudflare/rehearse.mjs C:\private\game-services\s1\cutover-before.
 
 Expect the exact pending migration list, an unchanged protected inventory and valid schema. Stop if migration history or any comparison differs.
 
-Between B9 and B10, confirm the owner’s existing family installation and wall board can still refresh their original names, history, bests and pictures. Confirm the existing family link privately. The runner's probes must verify that unauthenticated Family access is denied and the unreleased endpoints return 404. Exercise authenticated nonmember denial using the staging validation, avoiding a manufactured production device during this transfer.
+After cutover step 9, confirm the owner’s existing family installation and wall board can still refresh their original names, history, bests and pictures. Confirm the existing family link privately. The runner's probes must verify that unauthenticated Family access is denied and the unreleased endpoints return 404. Exercise authenticated nonmember denial using the staging validation, avoiding a manufactured production device during this transfer.
 
-After B11, run:
+After cutover step 10, run:
 
 ```powershell
 node scripts/cloudflare/rehearse.mjs C:\private\game-services\s1\cutover-before.sql C:\private\game-services\s1\cutover-after.sql
@@ -306,9 +262,9 @@ Keep exports, bookmarks, detailed comparison output and deployment evidence in a
 ### C. Stop conditions and rollback
 
 - **Before mutation:** wrong account, absent credential, unconfirmed authority freeze, unexpected deployment, settings or ledger, missing export, failed rehearsal or validator mismatch stops the window. Leave the serving Worker untouched.
-- **Migration failure:** execute `inspect --live` and `inventory --live`. Record the actual applied prefix. Do not retry blindly. The old Family Worker remains compatible with additive tables.
-- **Deployment or compatibility failure with intact data:** execute `versions --live`, `inspect --live`, then `rollback OLD_VERSION --live`, `inspect --live`, `inventory --live`. Require the exact independently recorded post-0006 Family version, its original binding and 100% traffic. Leave additive tables intact. Recheck installed clients. Newly added roster entries remain stored during rollback.
-- **Data mismatch or writes cannot be trusted:** execute `maintenance --live`, `inspect --live`, `bookmark --live`, `export --output C:\private\game-services\s1\incident.sql --live`. Require the maintenance upload's own UUID at 100% and 503 before proceeding. Stop if unconfirmed. Preserve all evidence and escalate to Skippy.
+- **Migration failure:** execute `versions --live` and `inventory --live`. Record the actual applied prefix. Do not retry blindly. The old Family Worker remains compatible with additive tables.
+- **Deployment or compatibility failure with intact data:** execute `versions --live`, then `rollback OLD_VERSION --live`, `versions --live`, `inventory --live`. Require the exact independently recorded post-0006 Family version, its original binding and 100% traffic. Leave additive tables intact. Recheck installed clients. Newly added roster entries remain stored during rollback.
+- **Data mismatch or writes cannot be trusted:** execute `maintenance --live`, `versions --live`, `bookmark --live`, `export --output C:\private\game-services\s1\incident.sql --live`. Require the maintenance upload's own UUID at 100% and 503 before proceeding. Stop if unconfirmed. Preserve all evidence and escalate to Skippy.
 - **D1 disaster recovery:** never run F3's old `recover`, a bare restore or a pre-0006 Worker. Compare the incident export with B4 and reconcile every intervening accepted score, picture, membership, terms change, removal and registration. A destructive Time Travel rewind requires a separately rehearsed, exact recovery command set reported to Skippy for the actual incident. Keep maintenance in place until the reconciled database passes the full inventory gate. Ordinary S1 rollback never rewinds D1.
 - `BOARD_SHARING=off` closes invitations and admission while existing members can still write. It cannot substitute for maintenance.
 

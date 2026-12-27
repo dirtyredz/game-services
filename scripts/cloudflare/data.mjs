@@ -102,23 +102,27 @@ const accounts = [
 const world = ["world_entries", "world_attempts", "world_reports"];
 const ledger = (query) => query("SELECT name FROM d1_migrations ORDER BY id");
 export function inventory(present, query) {
-  const { history, details, counts } = snapshot(present, query);
+  const found = snapshot(present, query);
   return [
-    "Migrations: " + history,
-    ...details,
-    ...Object.entries(counts).map(
+    "Migrations: " + history(found),
+    ...details(found),
+    ...Object.entries(found.counts).map(
       ([table, n]) => table + ": " + (n === null ? "absent" : n + " rows"),
     ),
   ].join("\n");
 }
+export const history = ({ migrations }) => migrations?.join(", ") ?? "absent";
+export const details = ({ tables }) =>
+  Object.entries(tables).map(
+    ([table, t]) =>
+      table + ": " + (t ? t.rows + " rows, sha256 " + t.sha256 : "absent"),
+  );
 export function snapshot(present, query) {
-  const history = present.includes("d1_migrations")
-    ? ledger(query)
-        .map((r) => r.name)
-        .join(", ")
-    : "absent";
-  const details = family.map((table) => {
-    if (!present.includes(table)) return table + ": absent";
+  const migrations = present.includes("d1_migrations")
+    ? ledger(query).map((r) => r.name)
+    : null;
+  const digest = (table) => {
+    if (!present.includes(table)) return null;
     const fields =
       table === "devices"
         ? "id,token_hash,revoked"
@@ -128,14 +132,14 @@ export function snapshot(present, query) {
     const lines = query("SELECT " + fields + " FROM " + table)
       .map((row) => JSON.stringify(row, Object.keys(row).sort()))
       .sort();
-    return (
-      table +
-      ": " +
-      lines.length +
-      " rows, sha256 " +
-      createHash("sha256").update(lines.join("\n")).digest("hex")
-    );
-  });
+    return {
+      rows: lines.length,
+      sha256: createHash("sha256").update(lines.join("\n")).digest("hex"),
+    };
+  };
+  const tables = Object.fromEntries(
+    family.map((table) => [table, digest(table)]),
+  );
   const counts = Object.fromEntries(
     [...accounts, ...world].map((table) => [
       table,
@@ -144,7 +148,7 @@ export function snapshot(present, query) {
         : null,
     ]),
   );
-  return { history, details, counts };
+  return { migrations, tables, counts };
 }
 const roster = "0007_family_names.sql";
 const pins = {

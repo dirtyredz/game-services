@@ -1,6 +1,14 @@
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { snapshot, migrations, remaining, tableNames } from "./data.mjs";
+import { isDeepStrictEqual } from "node:util";
+import {
+  snapshot,
+  history,
+  details,
+  migrations,
+  remaining,
+  tableNames,
+} from "./data.mjs";
 import { requireSafe, root, Refusal } from "./targets.mjs";
 
 function simulate(exported, apply) {
@@ -25,28 +33,32 @@ function simulate(exported, apply) {
     );
     const after = read();
     requireSafe(
-      before.details.join("\n") === after.details.join("\n"),
+      isDeepStrictEqual(before.tables, after.tables),
       "Family inventory changed during migration",
     );
     requireSafe(
       Object.values(after.counts).every((n) => n === 0),
       "Unexpected account or World records",
     );
-    return { todo, after: [after.history, ...after.details].join("\n") };
+    return { todo, after };
   } finally {
     db.close();
   }
 }
 export function rehearse(exported, final) {
   const { todo, after } = simulate(exported, true);
-  if (final !== undefined)
+  if (final !== undefined) {
+    const last = simulate(final, false).after;
     requireSafe(
-      simulate(final, false).after === after,
+      isDeepStrictEqual(last.migrations, after.migrations) &&
+        isDeepStrictEqual(last.tables, after.tables),
       "Export inventories differ",
     );
+  }
   return [
     "Pending: " + (todo.join(", ") || "none"),
-    after,
+    history(after),
+    ...details(after),
     "Inventory unchanged",
   ].join("\n");
 }
