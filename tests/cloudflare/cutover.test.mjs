@@ -149,6 +149,7 @@ test("baseline, maintenance and rollback require the recorded version at 100%", 
         const db = { name: "DB", id: staging.uuid, type: "d1" };
         const vars = [
           { name: "BOARD_SHARING", type: "plain_text", text: "on" },
+          { name: "ACCOUNTS", type: "plain_text", text: "off" },
           { name: "WORLD", type: "plain_text", text: "off" },
         ];
         return {
@@ -259,6 +260,9 @@ test("production releases follow their own serving version and refuse drift", as
         }
         const vars = [
           { name: "BOARD_SHARING", type: "plain_text", text: "family" },
+          ...(current === old || current === "s1"
+            ? []
+            : [{ name: "ACCOUNTS", type: "plain_text", text: "off" }]),
           ...(current === old
             ? []
             : [{ name: "WORLD", type: "plain_text", text: "off" }]),
@@ -290,6 +294,8 @@ test("production releases follow their own serving version and refuse drift", as
           file,
         );
       await versions(live, api, file);
+      current = "s1";
+      writeFileSync(file + ".latest", current);
       await release();
       await release();
       assert.equal(current, "release-2");

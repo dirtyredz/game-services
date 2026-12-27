@@ -6,6 +6,7 @@ import {
   live,
   staging,
   settings,
+  serviceVars,
   requireSafe,
   checkConfig,
 } from "./targets.mjs";
@@ -39,22 +40,53 @@ async function serving(target, api) {
       databases[0].id === target.uuid,
     "Unexpected Worker database",
   );
-  const value = (name) =>
-    bindings.find((b) => b.type === "plain_text" && b.name === name)?.text;
-  requireSafe(
-    !bindings.some((b) => b.name === "TEST_ACCOUNTS"),
-    "Unexpected test binding",
-  );
+  const vars = {};
+  for (const binding of bindings) {
+    if (binding.type === "d1") continue;
+    const { name, type, text } = binding;
+    requireSafe(
+      ["BOARD_SHARING", "ACCOUNTS", "WORLD", "GOOGLE_STAR_SLING"].includes(
+        name,
+      ) &&
+        type === "plain_text" &&
+        typeof text === "string" &&
+        !Object.hasOwn(vars, name),
+      "Unexpected Worker binding",
+    );
+    vars[name] = text;
+  }
+  const { BOARD_SHARING: sharing, ACCOUNTS: accounts, WORLD: world } = vars;
+  if (accounts === undefined) {
+    // Maintenance, the Family rollback baseline and S1 predate ACCOUNTS.
+    requireSafe(
+      Object.keys(vars).length === 0 ||
+        (["family", "on", "off"].includes(sharing) &&
+          [undefined, "off"].includes(world) &&
+          vars.GOOGLE_STAR_SLING === undefined),
+      "Unexpected legacy Worker settings",
+    );
+  } else {
+    const expected = serviceVars(target, sharing, { accounts, world });
+    requireSafe(
+      world !== undefined &&
+        vars.GOOGLE_STAR_SLING === expected.GOOGLE_STAR_SLING,
+      "Unexpected Worker settings or Google audience",
+    );
+  }
   return {
     id: current[0].version_id,
-    sharing: value("BOARD_SHARING"),
-    world: value("WORLD"),
+    sharing,
+    accounts,
+    world,
     deployments,
   };
 }
 
 export async function versions(target, api, file = record(target)) {
-  const { id, sharing, world, deployments } = await serving(target, api);
+  const { id, sharing, accounts, world, deployments } = await serving(
+    target,
+    api,
+  );
   if (
     target === live &&
     sharing === "family" &&
@@ -67,6 +99,8 @@ export async function versions(target, api, file = record(target)) {
       target.uuid +
       " BOARD_SHARING=" +
       (sharing ?? "unset") +
+      " ACCOUNTS=" +
+      (accounts ?? "unset") +
       " WORLD=" +
       (world ?? "unset"),
     ...deployments.map((d) =>
@@ -78,10 +112,11 @@ export async function versions(target, api, file = record(target)) {
   ].join("\n");
 }
 // The edge can serve the previous version for a while after activation.
-async function probe(target, request, path, status) {
+async function probe(target, request, path, status, game) {
   for (let tries = 1; ; tries++) {
     const res = await request("https://" + target.host + path, {
       redirect: "error",
+      ...(game && { headers: { "X-Game-Id": game } }),
     });
     if (res.status === status) return;
     requireSafe(tries < 10, "Verification failed for " + path);
@@ -169,13 +204,15 @@ export async function maintain(target, api, request, file = record(target)) {
 }
 
 export async function deploy(
-  { target, sharing },
+  plan,
   work,
   bundle,
   api,
   request,
-  file = record(target),
+  file = record(plan.target),
 ) {
+  const { target, sharing } = plan;
+  const vars = serviceVars(target, sharing, plan);
   const path = scriptPath(target);
   const previous = await serving(target, api);
   if (target === live) {
@@ -197,14 +234,17 @@ export async function deploy(
   const out = join(work.dir, "bundle");
   bundle(["deploy", "--dry-run", "--outdir=" + out]);
   const body = script(target, readFileSync(join(out, "index.js")), {
-    bindings: [
-      { name: "BOARD_SHARING", type: "plain_text", text: sharing },
-      { name: "WORLD", type: "plain_text", text: "off" },
-    ],
+    bindings: Object.entries(vars).map(([name, text]) => ({
+      name,
+      type: "plain_text",
+      text,
+    })),
   });
   const current = await upload(target, api, body, file);
   requireSafe(
-    current.world === "off" && current.sharing === sharing,
+    current.world === vars.WORLD &&
+      current.accounts === vars.ACCOUNTS &&
+      current.sharing === sharing,
     "Worker settings verification failed",
   );
   const subdomain = await api(path + "/subdomain");
@@ -219,8 +259,12 @@ export async function deploy(
     "Unexpected cron",
   );
   await probe(target, request, "/v2/scores", 401);
-  for (const route of ["/v3/eligibility", "/delete-account", "/recovery-help"])
-    await probe(target, request, route, 404);
+  const enabled = current.accounts === "star-sling";
+  for (const route of ["/delete-account", "/recovery-help"])
+    await probe(target, request, route, enabled ? 200 : 404);
+  for (const route of ["/v3/eligibility", "/v3/world/standings"])
+    await probe(target, request, route, enabled ? 401 : 404, "star-sling");
+  await probe(target, request, "/v3/eligibility", 404, "math-hyperdrive");
   if (target === staging && work.sha === base && sharing === "on")
     writeFileSync(file, current.id);
 }

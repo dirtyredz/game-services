@@ -55,19 +55,23 @@ export function parse(argv) {
       )
         plan.ref = value;
       else if (
-        key === "--sharing" &&
+        ["--sharing", "--accounts", "--world"].includes(key) &&
         verb === "deploy" &&
-        !plan.sharing &&
+        !Object.hasOwn(plan, key.slice(2)) &&
         value
       ) {
-        config(target, value);
-        plan.sharing = value;
+        plan[key.slice(2)] = value;
       } else throw new Refusal("Invalid or duplicate option");
     }
     requireSafe(
       verb !== "deploy" || plan.sharing,
       "Deploy requires --sharing off|family|on",
     );
+    if (verb === "deploy") {
+      plan.accounts ??= "off";
+      plan.world ??= "off";
+      config(target, plan.sharing, plan);
+    }
   } else
     requireSafe(
       ["inventory", "bookmark", "versions", "maintenance"].includes(verb) ||
@@ -92,6 +96,8 @@ export async function run(
       plan.args?.[0],
       plan.version,
       sharing,
+      plan.accounts && "ACCOUNTS=" + plan.accounts,
+      plan.world && "WORLD=" + plan.world,
       work.sha,
     ]
       .filter(Boolean)

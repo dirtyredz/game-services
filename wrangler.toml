@@ -15,6 +15,7 @@ crons = ["*/5 * * * *"]
 
 [vars]
 BOARD_SHARING = "off"
+ACCOUNTS = "off"
 WORLD = "off"
 
 [env.staging]
@@ -29,4 +30,5 @@ migrations_dir = "db/migrations"
 
 [env.staging.vars]
 BOARD_SHARING = "off"
+ACCOUNTS = "off"
 WORLD = "off"

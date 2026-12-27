@@ -50,16 +50,48 @@ export function database(target, rows) {
   );
 }
 
-export function config(target, sharing) {
-  requireSafe([live, staging].includes(target), "Unknown Worker or D1");
-  if (sharing !== undefined)
-    requireSafe(
-      ["off", "family", "on"].includes(sharing),
-      "Expected --sharing off|family|on",
-    );
-  return render(target, sharing);
+export function serviceVars(
+  target,
+  sharing,
+  { accounts = "off", world = "off" } = {},
+) {
+  requireSafe(
+    ["off", "family", "on"].includes(sharing),
+    "Expected --sharing off|family|on",
+  );
+  requireSafe(
+    ["off", "star-sling"].includes(accounts),
+    "Unexpected accounts game",
+  );
+  requireSafe(["off", "on"].includes(world), "Invalid World switch");
+  const vars = { BOARD_SHARING: sharing, ACCOUNTS: accounts, WORLD: world };
+  if (accounts === "off") {
+    requireSafe(world === "off", "World requires accounts");
+    return vars;
+  }
+  requireSafe(sharing === "family", "Accounts require family sharing");
+  const {
+    STAGING_GOOGLE_STAR_SLING: stage,
+    PRODUCTION_GOOGLE_STAR_SLING: production,
+  } = process.env;
+  const audience = target === staging ? stage : production;
+  requireSafe(
+    audience &&
+      stage !== production &&
+      /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(audience),
+    "Missing, invalid or reused Google audience for " + target.name,
+  );
+  return { ...vars, GOOGLE_STAR_SLING: audience };
 }
-function render(target, sharing) {
+
+export function config(target, sharing, mode) {
+  requireSafe([live, staging].includes(target), "Unknown Worker or D1");
+  return render(
+    target,
+    sharing === undefined ? undefined : serviceVars(target, sharing, mode),
+  );
+}
+function render(target, vars) {
   return `name = "${target.name}"
 main = "src/worker/index.ts"
 compatibility_date = "${settings.compatibilityDate}"
@@ -74,7 +106,14 @@ migrations_dir = "db/migrations"
 
 [triggers]
 crons = ["${settings.cron}"]
-${sharing ? '\n[vars]\nBOARD_SHARING = "' + sharing + '"\nWORLD = "off"\n' : ""}`;
+${
+  vars
+    ? "\n[vars]\n" +
+      Object.entries(vars)
+        .map(([key, value]) => key + " = " + JSON.stringify(value) + "\n")
+        .join("")
+    : ""
+}`;
 }
 // The committed `--env staging` block, for plain Wrangler deploys to workers.dev.
 function stagingEnvironment() {
@@ -91,6 +130,7 @@ migrations_dir = "db/migrations"
 
 [env.staging.vars]
 BOARD_SHARING = "off"
+ACCOUNTS = "off"
 WORLD = "off"
 `;
 }
@@ -99,7 +139,7 @@ export function checkConfig(
 ) {
   requireSafe(
     value.replaceAll("\r\n", "\n") ===
-      render(local, "off") + stagingEnvironment(),
+      render(local, serviceVars(local, "off")) + stagingEnvironment(),
     "Unexpected wrangler.toml",
   );
 }
@@ -150,7 +190,7 @@ export async function workspace(plan, fn) {
   const dir = mkdtempSync(join(parent, "cloudflare-"));
   try {
     const file = join(dir, "wrangler.toml");
-    writeFileSync(file, config(plan.target, plan.sharing));
+    writeFileSync(file, config(plan.target, plan.sharing, plan));
     if (["deploy", "migrate"].includes(plan.verb)) {
       const entries = git(
         "ls-tree",

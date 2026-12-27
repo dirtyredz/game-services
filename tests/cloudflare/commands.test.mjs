@@ -46,6 +46,16 @@ test("closed grammar and offline previews", async () => {
   for (const bad of [
     "create",
     "deploy",
+    "deploy --sharing family --world on",
+    "deploy --sharing family --accounts off --world on",
+    "deploy --sharing family --world yes",
+    "deploy --sharing on --accounts star-sling",
+    "deploy --sharing family --accounts math-hyperdrive",
+    "deploy --sharing family --accounts off --accounts off",
+    "deploy --sharing family --world off --world on",
+    "deploy --sharing family --test-accounts true",
+    "deploy --sharing family --google-star-sling other",
+    "migrate --accounts off",
     "deploy --sharing true",
     "deploy --sharing on --sharing off",
     "deploy --sharing off --ref 7702f68",
@@ -189,6 +199,7 @@ test("staging deploy verifies bindings, sharing, schedule and 401 without migrat
           bindings: [
             { type: "d1", name: "DB", id: staging.uuid },
             { type: "plain_text", name: "BOARD_SHARING", text: "family" },
+            { type: "plain_text", name: "ACCOUNTS", text: "off" },
             { type: "plain_text", name: "WORLD", text: "off" },
           ],
         },
@@ -320,5 +331,103 @@ test("production and staging read the same Game Services token", () => {
       readFileSync(join(dir, name), "utf8"),
       /STAR_SLING_CF_TOKEN/,
       name,
+    );
+});
+
+test("account deployments select the target audience and verify the served mode and routes", async (t) => {
+  const stage = "123-staging.apps.googleusercontent.com";
+  const production = "456-production.apps.googleusercontent.com";
+  const original = process.env;
+  process.env = Object.create(original);
+  process.env.PRODUCTION_GOOGLE_STAR_SLING = production;
+  t.after(() => {
+    process.env = original;
+  });
+  const args = "staging deploy --sharing family --accounts star-sling".split(
+    " ",
+  );
+  for (const invalid of ["", "test-star", production]) {
+    process.env.STAGING_GOOGLE_STAR_SLING = invalid;
+    assert.throws(() => parse(args), /audience/);
+  }
+  process.env.STAGING_GOOGLE_STAR_SLING = stage;
+  assert.ok(config(live, "family", parse(args.slice(1))).includes(production));
+  const db = { type: "d1", name: "DB", id: staging.uuid };
+  const plain = (name, text) => ({ type: "plain_text", name, text });
+  async function release(world, change = (vars) => vars) {
+    const routes = [];
+    let served = [db, plain("BOARD_SHARING", "family"), plain("WORLD", "off")];
+    const request = async (url, options) => {
+      if (url.startsWith("https://" + staging.host + "/")) {
+        const path = new URL(url).pathname;
+        const game = options.headers?.["X-Game-Id"];
+        routes.push([path, game]);
+        return {
+          status:
+            game === "math-hyperdrive"
+              ? 404
+              : game || path === "/v2/scores"
+                ? 401
+                : 200,
+        };
+      }
+      if (url.endsWith("/versions")) {
+        const bindings = JSON.parse(options.body.get("metadata")).bindings;
+        assert.deepEqual(bindings, [
+          db,
+          plain("BOARD_SHARING", "family"),
+          plain("ACCOUNTS", "star-sling"),
+          plain("WORLD", world),
+          plain("GOOGLE_STAR_SLING", stage),
+        ]);
+        served = change(bindings);
+      }
+      return Response.json({
+        success: true,
+        result: {
+          id: "new",
+          deployments: [{ versions: [{ version_id: "new", percentage: 100 }] }],
+          resources: { bindings: served },
+          enabled: true,
+          schedules: [{ cron: "*/5 * * * *" }],
+        },
+      });
+    };
+    const launch = ({ dir, file }, command) => {
+      if (command[0] === "d1") return JSON.stringify([staging]);
+      const toml = readFileSync(file, "utf8");
+      assert.ok(toml.includes('GOOGLE_STAR_SLING = "' + stage + '"'));
+      assert.ok(toml.includes('WORLD = "' + world + '"'));
+      mkdirSync(join(dir, "bundle"));
+      writeFileSync(join(dir, "bundle/index.js"), "fake");
+    };
+    await run([...args, "--world", world, "--live"], {
+      launch,
+      request,
+      env: { GAME_SERVICES_CF_TOKEN: "fake" },
+    });
+    assert.deepEqual(routes, [
+      ["/v2/scores", undefined],
+      ["/delete-account", undefined],
+      ["/recovery-help", undefined],
+      ["/v3/eligibility", "star-sling"],
+      ["/v3/world/standings", "star-sling"],
+      ["/v3/eligibility", "math-hyperdrive"],
+    ]);
+  }
+  await release("off");
+  await release("on");
+  for (const change of [
+    (b) => b.slice(0, 2).concat(plain("WORLD", "off")),
+    (b) => b.slice(0, -1),
+    (b) => b.slice(0, -1).concat(plain("GOOGLE_STAR_SLING", production)),
+    (b) => b.concat(plain("TEST_ACCOUNTS", "true")),
+    (b) => b.concat(plain("GOOGLE_MATH_HYPERDRIVE", production)),
+    (b) => b.concat(plain("WORLD", "off")),
+    (b) => b.map((v) => (v.name === "WORLD" ? plain("WORLD", "on") : v)),
+  ])
+    await assert.rejects(
+      release("off", change),
+      /Unexpected Worker|verification failed/,
     );
 });
