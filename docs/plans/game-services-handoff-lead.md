@@ -35,5 +35,5 @@ You are the project lead for game-services. Report to Skippy (`report_to_skippy`
 
 ## Branches and leftovers
 
-- `work/dk-abdc877c/s1-done-docs` (these docs): for the lead to merge, then delete. No other open branches.
+- **Open branches: none.** Only `main`; no worktrees besides the main checkout.
 - Validator evidence folders (not worktrees) under `C:\Users\dirty\projects\.worktrees\game-services\`: `evidence-s1-live-7cd7ad4` (post-apply PASS), `evidence-s1-base-3214937` and `evidence-s1-compare-3cf2348` (no longer awaiting cutover; keep or remove at will).
