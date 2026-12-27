@@ -69,7 +69,7 @@ class AccountSession internal constructor(
         val profile = body["profile"]
         val ack = call(if (profile == null) "profiles/attach" else "saves", body)
         val receipt = ack.receipt()
-        if (receipt.operation != pending.operation || profile != null && profile != receipt.profile ||
+        if (receipt.operation != pending.operation || (profile != null && profile != receipt.profile) ||
             receipt.revision != (if (profile == null) 1L else body.number("revision") + 1) ||
             receipt.saved <= 0
         ) {

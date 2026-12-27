@@ -216,7 +216,9 @@ class SharingSession private constructor(
     }
 
     suspend fun selectFamily(family: Boolean) = action(reload = true) {
-        check(!family || installation.online && !installation.provisional && installation.membership.board != null)
+        check(
+            !family || (installation.online && !installation.provisional && installation.membership.board != null)
+        )
         transition(installation.copy(family = family))
     }
 

@@ -1,17 +1,17 @@
 package com.dirtyredz.gameservices.scores
 
-import com.dirtyredz.gameservices.players.createPictures
+import com.dirtyredz.gameservices.players.CREATE_PICTURES
 import org.junit.Assert.*
 import org.junit.Test
 
 class ScoreSchemaTest {
     @Test fun schemaSixReplacesOnlyPicturesAndCopiesPendingEditsBeforeDrop() {
-        assertEquals(8, scoreSchema)
-        assertTrue(createPictures.contains("picture_id BETWEEN 0 AND 17"))
+        assertEquals(8, SCORE_SCHEMA)
+        assertTrue(CREATE_PICTURES.contains("picture_id BETWEEN 0 AND 17"))
         assertEquals(
             listOf(
                 "ALTER TABLE player_pictures RENAME TO previous_pictures",
-                createPictures,
+                CREATE_PICTURES,
                 """INSERT INTO player_pictures (canonical, name, picture_id, pending)
                 SELECT canonical, name, picture_id, pending FROM previous_pictures""",
                 "DROP TABLE previous_pictures"
@@ -24,7 +24,7 @@ class ScoreSchemaTest {
         for (from in 0..7) {
             val changes = scoreSchemaChanges(from)
             assertTrue(changes.first().contains("CREATE TABLE board_names"))
-            assertEquals(if (from == 7) 0 else 1, changes.count { it == createPictures })
+            assertEquals(if (from == 7) 0 else 1, changes.count { it == CREATE_PICTURES })
             assertEquals(from == 1 || from == 2, "DROP TABLE bests" in changes)
             when (from) {
                 1, 2 -> {

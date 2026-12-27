@@ -58,7 +58,7 @@ internal class WorkerScores(private val http: WorkerTransport, private val token
     }
 
     private fun player(row: JSONObject) = requireNotNull(PlayerName.parse(row.get("name") as String))
-    private fun score(row: JSONObject) = (row.get("score") as Int).also { require(it in 0..maxSharedScore) }
+    private fun score(row: JSONObject) = (row.get("score") as Int).also { require(it in 0..MAX_SHARED_SCORE) }
     private fun parse(row: JSONObject) = Best(player(row), score(row))
 }
 

@@ -8,7 +8,7 @@ import com.dirtyredz.gameservices.players.*
 import java.io.File
 import org.json.JSONArray
 
-internal const val maxSharedScore = 9999
+internal const val MAX_SHARED_SCORE = 9999
 
 data class Best(
     val player: PlayerName,
@@ -30,7 +30,7 @@ fun List<Best>.record(player: PlayerName, score: Int, durationMs: Long, startLev
         Best(
             player,
             score,
-            pending = score <= maxSharedScore,
+            pending = score <= MAX_SHARED_SCORE,
             recent = true,
             durationMs = durationMs,
             startLevel = startLevel
@@ -50,7 +50,7 @@ interface ScoreCache {
 }
 
 internal class ScoreStore(private val context: Context, private val file: String) :
-    SQLiteOpenHelper(context, file, null, scoreSchema),
+    SQLiteOpenHelper(context, file, null, SCORE_SCHEMA),
     ScoreCache {
     override fun onCreate(db: SQLiteDatabase) {
         scoreSchemaChanges(0).forEach { db.execSQL(it) }
@@ -72,7 +72,7 @@ internal class ScoreStore(private val context: Context, private val file: String
     private fun legacyFile() = AtomicFile(File(context.filesDir, "bests.json"))
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        check(newVersion == scoreSchema)
+        check(newVersion == SCORE_SCHEMA)
         scoreSchemaChanges(oldVersion).forEach { db.execSQL(it) }
     }
 

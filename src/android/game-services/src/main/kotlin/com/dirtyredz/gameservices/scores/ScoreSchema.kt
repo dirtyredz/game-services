@@ -1,28 +1,28 @@
 package com.dirtyredz.gameservices.scores
 
-import com.dirtyredz.gameservices.players.createPictures
+import com.dirtyredz.gameservices.players.CREATE_PICTURES
 
-private const val createBests = """CREATE TABLE shot_bests (
+private const val CREATE_BESTS = """CREATE TABLE shot_bests (
             canonical TEXT UNIQUE NOT NULL, name TEXT NOT NULL, score INTEGER NOT NULL CHECK(score >= 0),
             pending INTEGER NOT NULL, recent INTEGER NOT NULL, durationMs INTEGER,
             startLevel INTEGER NOT NULL DEFAULT 1)"""
-private const val createRemembered = "CREATE TABLE remembered (name TEXT NOT NULL)"
+private const val CREATE_REMEMBERED = "CREATE TABLE remembered (name TEXT NOT NULL)"
 
-internal const val scoreSchema = 8
+internal const val SCORE_SCHEMA = 8
 
 internal fun scoreSchemaChanges(from: Int): List<String> = buildList {
-    require(from in 0 until scoreSchema)
+    require(from in 0 until SCORE_SCHEMA)
     add(
         """CREATE TABLE board_names (
         canonical TEXT PRIMARY KEY NOT NULL, confirmed INTEGER DEFAULT 0,
         hidden INTEGER DEFAULT 0, removed INTEGER DEFAULT 0)"""
     )
     if (from == 6) add("ALTER TABLE player_pictures RENAME TO previous_pictures")
-    if (from < 7) add(createPictures)
+    if (from < 7) add(CREATE_PICTURES)
     when (from) {
         0, 1, 2 -> {
-            add(createRemembered)
-            add(createBests)
+            add(CREATE_REMEMBERED)
+            add(CREATE_BESTS)
             // Retired totals and pending flags are dropped, never uploaded as shot scores.
             if (from != 0) {
                 add("INSERT INTO remembered SELECT name FROM bests WHERE recent = 1 ORDER BY rowid")
@@ -32,7 +32,7 @@ internal fun scoreSchemaChanges(from: Int): List<String> = buildList {
 
         3 -> {
             add("ALTER TABLE shot_bests RENAME TO previous_bests")
-            add(createBests)
+            add(CREATE_BESTS)
             add(
                 """INSERT INTO shot_bests (canonical, name, score, pending, recent, durationMs)
                 SELECT canonical, name, score, pending, recent, durationMs

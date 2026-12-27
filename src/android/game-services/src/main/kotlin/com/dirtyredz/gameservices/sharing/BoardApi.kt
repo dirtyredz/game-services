@@ -5,6 +5,7 @@ import com.dirtyredz.gameservices.scores.*
 import java.io.IOException
 import org.json.JSONObject
 
+@Suppress("ktlint:standard:property-naming") // public API name
 const val termsVersion = 1
 
 data class Membership(
