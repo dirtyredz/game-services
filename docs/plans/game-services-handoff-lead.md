@@ -2,6 +2,14 @@
 
 You are the project lead for game-services. Report to Skippy (`report_to_skippy` / `ask_skippy`), not the owner. Times below are US Central.
 
+## Current state (2026-12-26, evening; supersedes the sections below)
+
+- Pushed to `main`: plugin through S5, token enrollment (owner stored the token), and S1 (roster port, Family-only entry, guarded runner). Branches and worktrees are cleaned up.
+- Staging `game-services-staging` runs the S1 candidate with sharing on and synthetic data. The lead runs staging deploys with `run_with_secrets`.
+- S1 plan: `docs/plans/game-services-s1.md`, sequence (a) picked by Skippy. Validator baseline and compare PASS, sign-off PASS.
+- Waiting on Star Sling: child names ships live, then its lead gives the accepted SHA (re-pin only if Worker or SQL differ from `be6a814`) and freezes its writer.
+- Then: A read-only commands, Skippy go, B cutover from the main checkout. Nothing live without that go. Board 0 admission was not measured.
+
 ## State through S5
 
 - All server and headless Android work through S5 is on `work/dk-abdc877c/sintegrate`, tip `d059815` (worktree `C:\Users\dirty\projects\.worktrees\game-services\integrate`). Not on `main`, not pushed.
