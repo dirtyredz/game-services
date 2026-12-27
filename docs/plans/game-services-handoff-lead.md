@@ -62,4 +62,6 @@ Once sintegrate is on `main`, remove the other worktrees and merged branches.
 
 ## Sign-off result
 
-Pending when written.
+Round 1 (6:04 PM): FAIL on the token script only: P0 it can clear a newer clipboard entry after storing; P1 Backspace under TERM=dumb in `--prompt`. All lens dispositions agreed. Both sent to the developer working in `token-enroll`; then merge into `sintegrate`, retake, delta sign-off (round 2), clear, merge, push.
+
+Also for S1: the imported Worker has no child-name roster routes (`POST /v2/board/name`, `roster` opt-in) that the Android library calls; the re-pin must bring 0007 and them.
