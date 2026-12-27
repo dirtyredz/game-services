@@ -1,9 +1,9 @@
 package com.dirtyredz.gameservices.world
 
 import com.dirtyredz.gameservices.accounts.*
+import java.io.IOException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import java.io.IOException
 
 data class AliasChoice(val color: Int, val objectIndex: Int, val number: Int) {
     internal fun body(): Fields {
@@ -12,13 +12,15 @@ data class AliasChoice(val color: Int, val objectIndex: Int, val number: Int) {
     }
 }
 
-data class AliasPreview(
-    val colors: List<String>, val objects: List<String>, val choice: AliasChoice, val alias: String
-)
+data class AliasPreview(val colors: List<String>, val objects: List<String>, val choice: AliasChoice, val alias: String)
 data class Enrollment(val alias: String, val picture: Int)
 data class WorldStatus(val enrolled: Boolean, val alias: String?, val picture: Int?, val best: Int?, val maxStart: Int)
 class RankedAttempt internal constructor(
-    val id: String, val profile: String, val startLevel: Int, val rules: Int, val expires: Long
+    val id: String,
+    val profile: String,
+    val startLevel: Int,
+    val rules: Int,
+    val expires: Long
 )
 class CompletedAttempt internal constructor(val attempt: RankedAttempt, val score: Int, val durationMs: Long)
 data class WorldReceipt(val attempt: String, val best: Int, val maxStart: Int)
@@ -46,11 +48,20 @@ private fun Fields.maxStart(best: Int?): Int {
     return level
 }
 
-private fun Fields.player() = RankedPlayer(string("alias"), int("picture", 0..17),
-    int("best", 0..9999), number("rank").also { valid(it > 0) })
+private fun Fields.player() = RankedPlayer(
+    string("alias"),
+    int("picture", 0..17),
+    int("best", 0..9999),
+    number("rank").also { valid(it > 0) }
+)
 
-private fun Fields.issued() = RankedAttempt(string("attempt"), string("profile"),
-    int("startLevel", 1..334), int("rules", 1..1), number("expires"))
+private fun Fields.issued() = RankedAttempt(
+    string("attempt"),
+    string("profile"),
+    int("startLevel", 1..334),
+    int("rules", 1..1),
+    number("expires")
+)
 
 private fun Fields.completed() = CompletedAttempt(issued(), number("score").toInt(), number("durationMs"))
 
@@ -68,16 +79,19 @@ class WorldClient internal constructor(private val client: AccountClient, privat
         val colors = result.words("colors")
         val objects = result.words("objects")
         val selected = result["choice"].fields()
-        val actual = AliasChoice(selected.int("color", colors.indices),
-            selected.int("object", objects.indices), selected.int("number", 0..999))
+        val actual = AliasChoice(
+            selected.int("color", colors.indices),
+            selected.int("object", objects.indices),
+            selected.int("number", 0..999)
+        )
         valid(choice == null || actual == choice)
         AliasPreview(colors, objects, actual, result.string("alias"))
     }
 
     suspend fun enroll(profile: String, choice: AliasChoice, picture: Int, optIn: Boolean): Enrollment = use {
         require(optIn && picture in 0..17)
-        val result = call("world/enroll", choice.body() + mapOf(
-            "profile" to profile, "picture" to picture, "optIn" to true))
+        val result =
+            call("world/enroll", choice.body() + mapOf("profile" to profile, "picture" to picture, "optIn" to true))
         valid(result.number("picture") == picture.toLong())
         Enrollment(result.string("alias"), picture)
     }
@@ -86,8 +100,13 @@ class WorldClient internal constructor(private val client: AccountClient, privat
         val result = call("world/status", mapOf("profile" to profile))
         val enrolled = result["enrolled"] as? Boolean ?: throw IOException("Missing enrollment")
         val best = result["best"]?.let { result.int("best", 0..9999) }
-        return WorldStatus(enrolled, if (enrolled) result.string("alias") else null,
-            result["picture"]?.let { result.int("picture", 0..17) }, best, result.maxStart(best))
+        return WorldStatus(
+            enrolled,
+            if (enrolled) result.string("alias") else null,
+            result["picture"]?.let { result.int("picture", 0..17) },
+            best,
+            result.maxStart(best)
+        )
     }
 
     suspend fun status(profile: String): WorldStatus = use { readStatus(profile) }
@@ -96,9 +115,13 @@ class WorldClient internal constructor(private val client: AccountClient, privat
         val status = readStatus(profile)
         require(status.enrolled && startLevel in 1..status.maxStart)
         val result = call("world/attempt", mapOf("profile" to profile, "startLevel" to startLevel))
-        val entry = mapOf("profile" to profile, "attempt" to result.string("attempt"),
-            "startLevel" to result.number("startLevel"), "rules" to result.number("rules"),
-            "expires" to result.number("expires"))
+        val entry = mapOf(
+            "profile" to profile,
+            "attempt" to result.string("attempt"),
+            "startLevel" to result.number("startLevel"),
+            "rules" to result.number("rules"),
+            "expires" to result.number("expires")
+        )
         val attempt = entry.issued()
         valid(attempt.startLevel == startLevel && attempt.expires > seconds && attempt.id !in attempts)
         updateAttempts(attempts + (attempt.id to entry))
@@ -140,8 +163,16 @@ class WorldClient internal constructor(private val client: AccountClient, privat
     }
 
     suspend fun report(profile: String, target: RankedPlayer, reason: ReportReason) = use {
-        valid(call("world/report", mapOf("profile" to profile, "target" to target.alias,
-            "reason" to reason.name.lowercase()))["reported"] == true)
+        valid(
+            call(
+                "world/report",
+                mapOf(
+                    "profile" to profile,
+                    "target" to target.alias,
+                    "reason" to reason.name.lowercase()
+                )
+            )["reported"] == true
+        )
     }
 
     suspend fun withdraw(profile: String) = use {

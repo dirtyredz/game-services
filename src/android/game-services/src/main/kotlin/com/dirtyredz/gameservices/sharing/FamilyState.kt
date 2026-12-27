@@ -31,8 +31,11 @@ class FamilyState internal constructor(
 
     fun canPlay(name: PlayerName) = !busy && origin.canSaveTo(origin) && allowed(name)
 
-    fun typed(input: String) = if (installation.pickedNamesOnly) null
-        else PlayerName.parse(input)?.takeIf(::canPlay)
+    fun typed(input: String) = if (installation.pickedNamesOnly) {
+        null
+    } else {
+        PlayerName.parse(input)?.takeIf(::canPlay)
+    }
 
     fun reportable(name: PlayerName) = installation.active != null && names.reportable(name.key)
 }

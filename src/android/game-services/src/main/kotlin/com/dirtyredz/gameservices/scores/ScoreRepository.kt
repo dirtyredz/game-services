@@ -1,10 +1,10 @@
 package com.dirtyredz.gameservices.scores
 
-import com.dirtyredz.gameservices.players.allowedOn
-import com.dirtyredz.gameservices.sharing.Installation
 import com.dirtyredz.gameservices.players.PictureChoice
 import com.dirtyredz.gameservices.players.PictureRepository
 import com.dirtyredz.gameservices.players.PlayerName
+import com.dirtyredz.gameservices.players.allowedOn
+import com.dirtyredz.gameservices.sharing.Installation
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -35,9 +35,10 @@ internal class ScoreRepository(
     }
 
     // Leaving the activity cancels the caller, so a finished run's save must complete regardless.
-    suspend fun record(player: PlayerName, score: Int, durationMs: Long, startLevel: Int = 1) = withContext(NonCancellable) {
-        update { if (player.key in discarded) it else it.record(player, score, durationMs, startLevel) }
-    }
+    suspend fun record(player: PlayerName, score: Int, durationMs: Long, startLevel: Int = 1) =
+        withContext(NonCancellable) {
+            update { if (player.key in discarded) it else it.record(player, score, durationMs, startLevel) }
+        }
 
     private suspend fun merge(remote: List<Best>) = update { current ->
         val rows = current.associateByTo(linkedMapOf()) { it.player.key }
@@ -66,14 +67,21 @@ internal class ScoreRepository(
         display(withContext(Dispatchers.IO) { cache.read() })
     }
 
-    private suspend fun reject(key: String, error: ScoreRejected, score: Best? = null, edit: PictureChoice? = null): Sharing {
+    private suspend fun reject(
+        key: String,
+        error: ScoreRejected,
+        score: Best? = null,
+        edit: PictureChoice? = null
+    ): Sharing {
         if (!error.terminal) throw error
         if (error.status == 410) {
             withContext(NonCancellable) { discard(key) }
         } else {
-            if (score != null) update { rows ->
-                rows.map {
-                    if (it.player.key == key && it.score == score.score) it.copy(pending = false) else it
+            if (score != null) {
+                update { rows ->
+                    rows.map {
+                        if (it.player.key == key && it.score == score.score) it.copy(pending = false) else it
+                    }
                 }
             }
             if (edit != null) pictures.reject(edit)
@@ -100,8 +108,11 @@ internal class ScoreRepository(
                 val existing = current[player.key]?.player
                 return player.allowedOn(installation.active, existing != null, installation.pickedNamesOnly)
             }
-            fun shared(player: PlayerName) = if (installation.pickedNamesOnly)
-                current[player.key]?.player ?: player else player
+            fun shared(player: PlayerName) = if (installation.pickedNamesOnly) {
+                current[player.key]?.player ?: player
+            } else {
+                player
+            }
             // Absence suspends uploads. Only removal or 410 deletes saved work.
             val missing = before?.let { state.missing(it) }.orEmpty()
             if (missing.isNotEmpty()) {
@@ -109,8 +120,12 @@ internal class ScoreRepository(
                 reloadNames()
                 status = Sharing.Removed
             }
-            val pending = if (!allowUpload) emptyList() else withContext(Dispatchers.IO) {
-                cache.read().filter { it.pending && it.durationMs != null }
+            val pending = if (!allowUpload) {
+                emptyList()
+            } else {
+                withContext(Dispatchers.IO) {
+                    cache.read().filter { it.pending && it.durationMs != null }
+                }
             }
             val queuedPictures = pictures.pending().associateBy { it.player.key }
             for (row in pending) {
@@ -124,9 +139,13 @@ internal class ScoreRepository(
                     status = reject(row.player.key, error, row, queuedPictures[row.player.key])
                 }
             }
-            val edits = if (allowUpload) pictures.pending().filterNot {
-                !eligible(it.player) || it.player.key in missing
-            } else emptyList()
+            val edits = if (allowUpload) {
+                pictures.pending().filterNot {
+                    !eligible(it.player) || it.player.key in missing
+                }
+            } else {
+                emptyList()
+            }
             for (choice in edits) {
                 try {
                     withContext(Dispatchers.IO) { server.putPicture(choice.copy(player = shared(choice.player))) }
@@ -135,8 +154,13 @@ internal class ScoreRepository(
                     status = reject(choice.player.key, error, edit = choice)
                 }
             }
-            val standings = (if (before != null && pending.isEmpty() && edits.isEmpty()) before
-                else standings()).filterNot { it.player.key in discarded }
+            val standings = (
+                if (before != null && pending.isEmpty() && edits.isEmpty()) {
+                    before
+                } else {
+                    standings()
+                }
+                ).filterNot { it.player.key in discarded }
             val absent = reloadNames().missing(standings)
             if (absent.isNotEmpty()) {
                 withContext(Dispatchers.IO) { names.markMissing(absent) }
@@ -144,9 +168,11 @@ internal class ScoreRepository(
             }
             withContext(Dispatchers.IO) { names.confirm(standings.map { it.player.key }) }
             reloadNames()
-            pictures.merge(standings.mapNotNull { row ->
-                row.picture?.let { PictureChoice(row.player, it, pending = false) }
-            })
+            pictures.merge(
+                standings.mapNotNull { row ->
+                    row.picture?.let { PictureChoice(row.player, it, pending = false) }
+                }
+            )
             merge(standings.mapNotNull { row -> row.score?.let { Best(row.player, it) } })
             onRoster(standings.filter { it.score == null }.map { it.player })
             status

@@ -5,23 +5,39 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.util.AtomicFile
 import com.dirtyredz.gameservices.players.*
-import org.json.JSONArray
 import java.io.File
+import org.json.JSONArray
 
 internal const val maxSharedScore = 9999
 
-data class Best(val player: PlayerName, val score: Int, val pending: Boolean = false, val recent: Boolean = false,
-    val durationMs: Long? = null, val startLevel: Int = 1) {
+data class Best(
+    val player: PlayerName,
+    val score: Int,
+    val pending: Boolean = false,
+    val recent: Boolean = false,
+    val durationMs: Long? = null,
+    val startLevel: Int = 1
+) {
     val pendingLabel get() = "Waiting to share"
-    init { require(score >= 0) }
+    init {
+        require(score >= 0)
+    }
 }
 
 fun List<Best>.record(player: PlayerName, score: Int, durationMs: Long, startLevel: Int = 1): List<Best> {
     val previous = find { it.player.key == player.key }
     val row = if (previous == null || score > previous.score) {
-        Best(player, score, pending = score <= maxSharedScore, recent = true,
-            durationMs = durationMs, startLevel = startLevel)
-    } else previous.copy(player = player, recent = true)
+        Best(
+            player,
+            score,
+            pending = score <= maxSharedScore,
+            recent = true,
+            durationMs = durationMs,
+            startLevel = startLevel
+        )
+    } else {
+        previous.copy(player = player, recent = true)
+    }
     return listOf(row) + filterNot { it.player.key == player.key }
 }
 
@@ -33,7 +49,9 @@ interface ScoreCache {
     fun update(change: (List<Best>) -> List<Best>): List<Best>
 }
 
-internal class ScoreStore(private val context: Context, private val file: String) : SQLiteOpenHelper(context, file, null, scoreSchema), ScoreCache {
+internal class ScoreStore(private val context: Context, private val file: String) :
+    SQLiteOpenHelper(context, file, null, scoreSchema),
+    ScoreCache {
     override fun onCreate(db: SQLiteDatabase) {
         scoreSchemaChanges(0).forEach { db.execSQL(it) }
         if (file != "scores.db") return
@@ -59,7 +77,8 @@ internal class ScoreStore(private val context: Context, private val file: String
     }
 
     fun remembered(): List<PlayerName> = readableDatabase.rawQuery(
-        "SELECT name FROM remembered ORDER BY rowid", null
+        "SELECT name FROM remembered ORDER BY rowid",
+        null
     ).use { cursor ->
         buildList {
             while (cursor.moveToNext()) PlayerName.parse(cursor.getString(0))?.let { add(it) }
@@ -67,19 +86,37 @@ internal class ScoreStore(private val context: Context, private val file: String
     }
 
     private fun SQLiteDatabase.insertBest(row: Best) {
-        execSQL("INSERT INTO shot_bests VALUES (?,?,?,?,?,?,?)", arrayOf<Any?>(
-            row.player.key, row.player.display, row.score, if (row.pending) 1 else 0, if (row.recent) 1 else 0, row.durationMs,
-            row.startLevel
-        ))
+        execSQL(
+            "INSERT INTO shot_bests VALUES (?,?,?,?,?,?,?)",
+            arrayOf<Any?>(
+                row.player.key,
+                row.player.display,
+                row.score,
+                if (row.pending) 1 else 0,
+                if (row.recent) 1 else 0,
+                row.durationMs,
+                row.startLevel
+            )
+        )
     }
 
     override fun read(): List<Best> = readableDatabase.rawQuery(
-        "SELECT name, score, pending, recent, durationMs, startLevel FROM shot_bests ORDER BY rowid", null
+        "SELECT name, score, pending, recent, durationMs, startLevel FROM shot_bests ORDER BY rowid",
+        null
     ).use { cursor ->
         buildList {
-            while (cursor.moveToNext()) add(Best(requireNotNull(PlayerName.parse(cursor.getString(0))),
-                cursor.getInt(1), cursor.getInt(2) != 0, cursor.getInt(3) != 0,
-                if (cursor.isNull(4)) null else cursor.getLong(4), cursor.getInt(5)))
+            while (cursor.moveToNext()) {
+                add(
+                    Best(
+                        requireNotNull(PlayerName.parse(cursor.getString(0))),
+                        cursor.getInt(1),
+                        cursor.getInt(2) != 0,
+                        cursor.getInt(3) != 0,
+                        if (cursor.isNull(4)) null else cursor.getLong(4),
+                        cursor.getInt(5)
+                    )
+                )
+            }
         }
     }
 

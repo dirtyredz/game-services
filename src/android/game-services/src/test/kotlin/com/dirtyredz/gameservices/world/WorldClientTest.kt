@@ -2,18 +2,22 @@ package com.dirtyredz.gameservices.world
 
 import com.dirtyredz.gameservices.accounts.*
 import com.dirtyredz.gameservices.sharing.DeviceAge
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
-import java.io.IOException
 
 class WorldClientTest {
     private val storage = object : AccountStorage {
         override var token: String? = null
         var state: Fields = emptyMap()
         override fun read() = state
-        override fun write(state: Fields) { this.state = state }
-        override fun register(value: String) { token = value }
+        override fun write(state: Fields) {
+            this.state = state
+        }
+        override fun register(value: String) {
+            token = value
+        }
     }
     private var consent = Consent(DeviceAge.Teen, true, true)
     private var now = 1000L
@@ -30,50 +34,98 @@ class WorldClientTest {
     private val choice = mapOf("color" to 0, "object" to 1, "number" to 7)
     private val alias = "Blue Star 007"
 
-    private fun session(): Fields = mapOf("account" to "account", "id" to "session$generation",
-        "access" to "access$rotations", "refresh" to "refresh$rotations",
-        "expires" to now + 600, "refreshUntil" to now + 5000)
+    private fun session(): Fields = mapOf(
+        "account" to "account",
+        "id" to "session$generation",
+        "access" to "access$rotations",
+        "refresh" to "refresh$rotations",
+        "expires" to now + 600,
+        "refreshUntil" to now + 5000
+    )
 
     private val api = AccountApi { path, token, access, body ->
         when (path) {
             "/v1/devices" -> mapOf("token" to "installation")
+
             "/v3/eligibility" -> requireNotNull(body)
-            "/v3/auth/register" -> { generation++; session() }
-            "/v3/auth/refresh" -> { rotations++; session() }
+
+            "/v3/auth/register" -> {
+                generation++
+                session()
+            }
+
+            "/v3/auth/refresh" -> {
+                rotations++
+                session()
+            }
+
             "/v3/auth/sign-out" -> mapOf("signedOut" to true)
+
             else -> {
                 assertEquals("installation", token)
                 assertEquals("access$rotations", access)
                 requireNotNull(body)
                 requests.add(path to body)
                 when (path) {
-                    "/v3/world/preview" -> mapOf("colors" to listOf("Blue"),
-                        "objects" to listOf("Comet", "Star"), "choice" to choice, "alias" to alias)
+                    "/v3/world/preview" -> mapOf(
+                        "colors" to listOf("Blue"),
+                        "objects" to listOf("Comet", "Star"),
+                        "choice" to choice,
+                        "alias" to alias
+                    )
+
                     "/v3/world/enroll" -> {
                         enrolled = true
                         mapOf("alias" to alias, "picture" to 3)
                     }
-                    "/v3/world/status" -> mapOf("enrolled" to enrolled,
-                        "alias" to alias.takeIf { enrolled }, "picture" to 3.takeIf { enrolled },
-                        "best" to best, "maxStart" to (1 + (best ?: 0) / 30))
-                    "/v3/world/attempt" -> mapOf("attempt" to "turn${++issued}",
-                        "rules" to 1, "expires" to now + 1800, "startLevel" to body["startLevel"])
+
+                    "/v3/world/status" -> mapOf(
+                        "enrolled" to enrolled,
+                        "alias" to alias.takeIf { enrolled },
+                        "picture" to 3.takeIf { enrolled },
+                        "best" to best,
+                        "maxStart" to (1 + (best ?: 0) / 30)
+                    )
+
+                    "/v3/world/attempt" -> mapOf(
+                        "attempt" to "turn${++issued}",
+                        "rules" to 1,
+                        "expires" to now + 1800,
+                        "startLevel" to body["startLevel"]
+                    )
+
                     "/v3/world/submit" -> {
                         if (reject) throw AccountRejected(422)
                         if (loseReply) throw IOException()
-                        mapOf("attempt" to if (wrongReceipt) "other" else body["attempt"],
-                            "best" to 30, "maxStart" to 2)
+                        mapOf(
+                            "attempt" to if (wrongReceipt) "other" else body["attempt"],
+                            "best" to 30,
+                            "maxStart" to 2
+                        )
                     }
+
                     "/v3/world/standings" -> {
                         if (restrictDuringRead) consent = Consent(null, true, true)
-                        val top = List(100) { mapOf("alias" to "Gold Star $it", "picture" to 1,
-                            "best" to 99, "rank" to 1) }
-                        mapOf("top" to top, "own" to best?.let {
-                            mapOf("alias" to alias, "picture" to 3, "best" to it, "rank" to 101)
-                        })
+                        val top = List(100) {
+                            mapOf(
+                                "alias" to "Gold Star $it",
+                                "picture" to 1,
+                                "best" to 99,
+                                "rank" to 1
+                            )
+                        }
+                        mapOf(
+                            "top" to top,
+                            "own" to best?.let {
+                                mapOf("alias" to alias, "picture" to 3, "best" to it, "rank" to 101)
+                            }
+                        )
                     }
+
                     "/v3/world/report" -> mapOf("reported" to true)
+
                     "/v3/world/withdraw" -> mapOf("withdrawn" to true)
+
                     else -> error("Unexpected route")
                 }
             }
@@ -117,8 +169,10 @@ class WorldClientTest {
         assertEquals(1L, board.top.last().rank)
         assertFalse(storage.read().toString().contains("Gold Star"))
         world.report("p", board.top.first(), ReportReason.Score)
-        assertEquals(mapOf("profile" to "p", "target" to "Gold Star 0", "reason" to "score"),
-            requests.last().second)
+        assertEquals(
+            mapOf("profile" to "p", "target" to "Gold Star 0", "reason" to "score"),
+            requests.last().second
+        )
     }
 
     @Test fun durableRetryAcrossRestartAndRefresh() = runBlocking {
@@ -129,8 +183,17 @@ class WorldClientTest {
         loseReply = true
         refused<IOException> { world.submit(completed) }
         val original = requests.last().second
-        assertEquals(mapOf("profile" to "p", "attempt" to attempt.id, "rules" to 1L,
-            "startLevel" to 1L, "score" to 30, "durationMs" to 2500L), original)
+        assertEquals(
+            mapOf(
+                "profile" to "p",
+                "attempt" to attempt.id,
+                "rules" to 1L,
+                "startLevel" to 1L,
+                "score" to 30,
+                "durationMs" to 2500L
+            ),
+            original
+        )
         now += 601
         val resumed = requireNotNull(client().current()).world
         val pending = resumed.pending().single()

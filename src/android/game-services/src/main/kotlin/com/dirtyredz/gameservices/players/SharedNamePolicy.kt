@@ -3,8 +3,12 @@ package com.dirtyredz.gameservices.players
 import java.text.Normalizer
 
 private val latinName = Regex("""\p{IsLatin}{2,12}""")
-private val abuse = Regex("fuck|shit|bitch|cunt|ashole|dick|pusy|niger|niga|fagot|slut|whore|porn|sex|rape|kil(yourself|urself)|^kys$")
-private val contact = Regex("admin|moderator|oficial|suport|starsling|developer|gmail|email|comcast|hotmail|yaho|dotcom|http|snapchat|tiktok|instagram|discord|whatsap|phone|calme|textme|^dme|^adme|^(john|jane)(doe|smith)$|^mynameis")
+private val abuse =
+    Regex("fuck|shit|bitch|cunt|ashole|dick|pusy|niger|niga|fagot|slut|whore|porn|sex|rape|kil(yourself|urself)|^kys$")
+private val contact =
+    Regex(
+        "admin|moderator|oficial|suport|starsling|developer|gmail|email|comcast|hotmail|yaho|dotcom|http|snapchat|tiktok|instagram|discord|whatsap|phone|calme|textme|^dme|^adme|^(john|jane)(doe|smith)$|^mynameis"
+    )
 
 fun PlayerName.validForSetup() = allowedOn(1L, existing = false)
 

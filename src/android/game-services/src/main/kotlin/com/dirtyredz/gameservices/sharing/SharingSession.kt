@@ -2,12 +2,12 @@ package com.dirtyredz.gameservices.sharing
 
 import com.dirtyredz.gameservices.players.*
 import com.dirtyredz.gameservices.scores.*
+import java.io.IOException
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.io.IOException
 
 /** Use one session per installation on a single dispatcher shared by all game windows. */
 class SharingSession private constructor(
@@ -44,11 +44,15 @@ class SharingSession private constructor(
     private var refreshJob: Job? = null
     private var again = false
 
-    private fun snapshot() = FamilyState(installation, origin, busy || !loaded, status,
-        invitation, checkedCode != null, names, rows, remembered, roster, pictures)
+    private fun snapshot() = FamilyState(
+        installation, origin, busy || !loaded, status,
+        invitation, checkedCode != null, names, rows, remembered, roster, pictures
+    )
     private val updates = MutableStateFlow(snapshot())
     val state = updates.asStateFlow()
-    private fun publish() { updates.value = snapshot() }
+    private fun publish() {
+        updates.value = snapshot()
+    }
 
     private suspend fun openDatabase() {
         data = withContext(Dispatchers.IO) { device.open(installation.database) }
@@ -56,8 +60,14 @@ class SharingSession private constructor(
             remembered = withContext(Dispatchers.IO) { data.remembered() }
             choices = PictureRepository(data.pictures) { pictures = it }
             val server = installation.active?.let { WorkerScores(http, requireNotNull(device.token)) }
-            scores = ScoreRepository(data.scores, server, choices, data.names,
-                onNames = { names = it }, onRoster = { roster = it }, installation = installation
+            scores = ScoreRepository(
+                data.scores,
+                server,
+                choices,
+                data.names,
+                onNames = { names = it },
+                onRoster = { roster = it },
+                installation = installation
             ) { rows = it }
             choices.load()
             scores.load()
@@ -92,7 +102,8 @@ class SharingSession private constructor(
             if (next != null) {
                 save(next)
                 if (previous.active != null && next.membership.board != previous.active &&
-                    previous.database.startsWith("board-")) {
+                    previous.database.startsWith("board-")
+                ) {
                     withContext(Dispatchers.IO) {
                         device.deleteFamily(previous.database, previous.preferenceSuffix)
                     }
@@ -148,7 +159,9 @@ class SharingSession private constructor(
                     if (failure is DeviceRevoked || failure is UnknownToken) {
                         transition(installation.withoutAccess())
                         status = Sharing.Rejected
-                    } else status = Sharing.Cached
+                    } else {
+                        status = Sharing.Cached
+                    }
                 } finally {
                     publish()
                 }
@@ -172,7 +185,8 @@ class SharingSession private constructor(
             }
         } catch (error: IOException) {
             if ((error is DeviceRevoked || error is UnknownToken) &&
-                (installation.active != null || installation.provisional) && loaded) {
+                (installation.active != null || installation.provisional) && loaded
+            ) {
                 transition(installation.withoutAccess())
             }
             throw error
@@ -232,8 +246,9 @@ class SharingSession private constructor(
     suspend fun checkCode(code: String) = action(reload = true) {
         checkedCode = null
         val current = prepare()
-        if (current.board != null) transition(installation.verified(current))
-        else {
+        if (current.board != null) {
+            transition(installation.verified(current))
+        } else {
             withContext(Dispatchers.IO) { api().checkCode(code) }
             checkedCode = code
         }

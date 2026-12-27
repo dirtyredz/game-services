@@ -14,20 +14,28 @@ class SharingSessionTest {
         override val token = "fixture"
         override fun load(configured: Boolean) = device
         override fun register(value: String) = error("Unexpected registration")
-        override fun save(state: Installation) { device = state }
+        override fun save(state: Installation) {
+            device = state
+        }
         override fun deleteFamily(database: String, preferenceSuffix: String) = error("Unexpected deletion")
         override fun open(database: String): BoardData {
             check(!opened)
             opened = true
             files.add(database)
             return object : BoardData {
-                override fun close() { opened = false }
+                override fun close() {
+                    opened = false
+                }
                 override fun remembered() = emptyList<PlayerName>()
                 override val names = object : BoardFlags {
                     private var flags = NameState()
                     override fun read() = flags
-                    override fun hide(key: String) { flags = flags.copy(hidden = setOf(key)) }
-                    override fun unhideAll() { flags = NameState() }
+                    override fun hide(key: String) {
+                        flags = flags.copy(hidden = setOf(key))
+                    }
+                    override fun unhideAll() {
+                        flags = NameState()
+                    }
                     override fun confirm(keys: Collection<String>) = error("Unexpected sync")
                     override fun markMissing(keys: Set<String>) = error("Unexpected sync")
                     override fun discard(key: String) = error("Unexpected removal")
