@@ -195,8 +195,8 @@ Run the production sequence below once. Keep family devices idle during the wind
 | `tests/worker/accounts/*` | Existing integrated suites still pass. Publishing a profile cannot claim an existing roster-only name or exceed the shared capacity. |
 | `tests/cloudflare/migrations.test.mjs` | Fresh Miniflare through all ten filenames, immutable byte pins, both 0005s, both accepted application orders, populated upgrade and no repeated membership seed. |
 | `tests/cloudflare/data.test.mjs` | Unknown histories, altered applied bytes, missing tables, both staging exceptions, exact pending set, post-apply verification, private export rejection and inventory differences for every protected field. |
-| `tests/cloudflare/commands.test.mjs`, `cutover.test.mjs` | Offline previews make zero remote calls. Wrong credential, dirty main, production ref, arbitrary target, missing binding, wrong UUID, split traffic, stale sharing, missing cron and failed probes all refuse. Migration and deploy remain independent. Bootstrap is staging-only. |
-| `tests/cloudflare/recover.test.mjs` | Confirm maintenance by its own activation UUID, reject pre-membership or arbitrary rollback versions, preserve additive schema and intervening writes, refuse obsolete restore/reapply commands. |
+| `tests/cloudflare/commands.test.mjs`, `cutover.test.mjs` | Offline previews make zero remote calls. Wrong credential, dirty main, production ref, arbitrary target, missing binding, wrong UUID, split traffic, stale sharing, missing cron and failed probes all refuse. Migration and deploy remain independent. |
+| `tests/cloudflare/cutover.test.mjs` (maintenance and rollback) | Confirm maintenance by its own activation UUID, reject pre-membership or arbitrary rollback versions, preserve additive schema and intervening writes, refuse obsolete restore/reapply commands. |
 
 Use injected transports and disposable local databases throughout automated tests. Include the existing `contract.test.ts` subprocess caller of moderation previews.
 
