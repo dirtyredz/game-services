@@ -4,7 +4,12 @@ import { pathToFileURL } from "node:url";
 import { requireSafe, Refusal } from "./targets.mjs";
 import { probe, templateUrl } from "./token.mjs";
 import { ensureDependencies } from "./dependencies.mjs";
-import { readHidden, windowsClipboard } from "./token-input.mjs";
+import {
+  readHidden,
+  tokenProblem,
+  waitForEnter,
+  windowsClipboard,
+} from "./token-input.mjs";
 
 const title = "Game Services Cloudflare";
 // Not secret. Override with --account-id.
@@ -94,36 +99,35 @@ function options(args) {
   return parsed;
 }
 
-function checked(token, prompt, log) {
-  requireSafe(
-    token,
-    prompt
-      ? "No token entered."
-      : "The clipboard is empty. Copy the token in the dashboard, then run again.",
-  );
-  requireSafe(
-    /^[\w-]{20,200}$/.test(token),
-    "That does not look like a token: got " +
-      token.length +
-      " characters, expected 20-200 letters, digits, _ or -.",
-  );
-  log(
-    "Got a token of " +
-      token.length +
-      " characters ending in \u2026" +
-      token.slice(-4) +
-      " \u2014 verifying",
-  );
-  return token;
+// The clipboard is read only after Enter, so copying can follow the command.
+async function takeToken(prompt, { read, clipboard, pause }, log) {
+  const tries = prompt ? 1 : 3;
+  for (let attempt = 1; attempt <= tries; attempt++) {
+    if (!prompt) await pause("Copy the token now, then press Enter");
+    const token = (prompt ? await read() : clipboard.read()).trim();
+    const problem = tokenProblem(token);
+    if (!problem) {
+      log(
+        "Got a token of " +
+          token.length +
+          " characters ending in \u2026" +
+          token.slice(-4) +
+          " \u2014 verifying",
+      );
+      return token;
+    }
+    log(problem);
+  }
+  throw new Refusal("No usable token.");
 }
 
 async function enroll({ account, prompt }, deps, log) {
-  const { vault, read, clipboard, request } = deps;
+  const { vault, clipboard, request } = deps;
   requireSafe(/^[a-f0-9]{32}$/.test(account), "Invalid account ID");
   log("Check Agents for an existing item");
   const store = await vault(log);
   await store.absent();
-  const token = checked(prompt ? await read() : clipboard.read(), prompt, log);
+  const token = await takeToken(prompt, deps, log);
   await probe(account, token, log, request);
   log("Create concealed Agents credential");
   await store.absent();
@@ -143,8 +147,11 @@ async function enroll({ account, prompt }, deps, log) {
   }
   if (!prompt) {
     try {
-      clipboard.clear();
-      log("Cleared the clipboard");
+      // Anything copied since the token was read is the owner's to keep.
+      if (clipboard.read().trim() === token) {
+        clipboard.clear();
+        log("Cleared the clipboard");
+      } else log("The clipboard changed, so it was left alone.");
     } catch {
       log("Stored, but could not clear the clipboard. Copy something else.");
     }
@@ -159,6 +166,7 @@ export async function login(
     read = readHidden,
     clipboard = windowsClipboard(),
     request = fetch,
+    pause = waitForEnter,
   } = {},
 ) {
   try {
@@ -170,9 +178,10 @@ export async function login(
       log("Account-wide D1 Edit and Workers Scripts Edit only. No expiration.");
       log(templateUrl);
       log(
-        "Copy the token, then run with --live: refuse an existing Agents item, read the token from the clipboard, verify it and staging D1, store the concealed credential in Agents and clear the clipboard. --prompt types it instead.",
+        "Run with --live: refuse an existing Agents item, ask you to copy the token and press Enter, read it from the clipboard, verify it and staging D1, store the concealed credential in Agents and clear the clipboard. --prompt types it instead.",
       );
-    } else await enroll(parsed, { vault, read, clipboard, request }, log);
+    } else
+      await enroll(parsed, { vault, read, clipboard, request, pause }, log);
     log("OK");
     return 0;
   } catch (e) {

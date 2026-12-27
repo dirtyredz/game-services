@@ -5,6 +5,8 @@ import { PassThrough } from "node:stream";
 import { login, vaultStore } from "../../scripts/cloudflare/login.mjs";
 import {
   readHidden,
+  tokenProblem,
+  waitForEnter,
   windowsClipboard,
 } from "../../scripts/cloudflare/token-input.mjs";
 import { templateUrl } from "../../scripts/cloudflare/token.mjs";
@@ -161,7 +163,9 @@ async function scenario(failure, args = []) {
   });
   const value = () => {
     if (failure === "empty") return "";
-    return failure === "garbage" ? "not a token" : secret;
+    if (failure === "retry" && calls.filter((c) => c === "read").length < 2)
+      return "node C:\\repo\\login.mjs --live";
+    return failure === "garbage" ? "not a token" : secret + "\r\n";
   };
   const read = async () => (calls.push("typed"), value());
   const clipboard = {
@@ -172,22 +176,31 @@ async function scenario(failure, args = []) {
   const status = await login(
     ["--live", "--account-id", id, ...args],
     (line) => output.push(line),
-    { vault, read, clipboard, request },
+    {
+      vault,
+      read,
+      clipboard,
+      request,
+      pause: async () => calls.push("enter"),
+    },
   );
   assert.doesNotMatch(output.join(" "), /cfat_/);
-  assert.equal(status, failure ? 1 : 0, failure);
-  assert.equal(output.at(-1), failure ? "FAILED" : "OK");
+  const failed = !!failure && failure !== "retry";
+  assert.equal(status, failed ? 1 : 0, failure);
+  assert.equal(output.at(-1), failed ? "FAILED" : "OK");
   return { calls, output: output.join(" ") };
 }
 test("a good token is probed, stored once and limits are stated", async () => {
   const { calls, output } = await scenario();
   assert.deepEqual(calls, [
     "check",
+    "enter",
     "read",
     "/tokens/verify",
     "/d1/database/" + staging.uuid,
     "check",
     "write",
+    "read",
     "clear",
   ]);
   assert.match(output, /a token of 45 characters ending in \u2026ssss/);
@@ -196,8 +209,8 @@ test("a good token is probed, stored once and limits are stated", async () => {
 test("failed checks never write the vault item", async () => {
   for (const [failure, message] of [
     ["existing item", /Enrollment incomplete/],
-    ["empty", /clipboard is empty/],
-    ["garbage", /does not look like a token: got 11 characters/],
+    ["empty", /got 0 characters.*No usable token/],
+    ["garbage", /got 11 characters including space/],
     ["wrong account", /did not accept.*HTTP 403: Bad \[token\]/],
     ["expiring", /Token expires/],
     ["missing D1", /Cannot read the D1 database game-services-staging/],
@@ -224,6 +237,7 @@ test("the default account is used without --account-id", async () => {
   await login(["--live"], () => {}, {
     vault: async () => ({ absent() {} }),
     clipboard: { read: () => secret },
+    pause: async () => {},
     request: async (url) => {
       urls.push(url);
       throw new Error("offline");
@@ -231,7 +245,66 @@ test("the default account is used without --account-id", async () => {
   });
   assert.match(urls[0], /accounts\/56ef4f4b38de350ea7be124222d200cc\//);
 });
+test("a refused value is explained and can be copied again", async () => {
+  const { calls, output } = await scenario("retry");
+  assert.deepEqual(calls.slice(1, 5), ["enter", "read", "enter", "read"]);
+  assert.match(output, /That is the command line/);
+  assert.ok(calls.includes("write"));
+});
+test("refusals name what was seen without the value", () => {
+  assert.equal(tokenProblem(secret), "");
+  assert.equal(tokenProblem("cfut_" + "A1".repeat(24)), "");
+  assert.match(tokenProblem("a".repeat(32)), /account ID/);
+  const problem = tokenProblem('zq\\zq: zq."zq"!');
+  assert.match(problem, /space, backslash, colon, dot, quote, other/);
+  assert.doesNotMatch(problem, /zq/);
+});
+test("waiting for Enter needs a terminal", async () => {
+  const input = new PassThrough();
+  input.isTTY = true;
+  const pending = waitForEnter("Copy", input, new PassThrough());
+  input.write("\r");
+  await pending;
+  await assert.rejects(waitForEnter("Copy", new PassThrough()), /interactive/);
+});
 test("only an unconfirmed new item is removed", async () => {
   assert.ok(!(await scenario("write")).calls.includes("remove new"));
   assert.ok((await scenario("readback")).calls.includes("remove new"));
 });
+test("a clipboard value copied during verification survives", async () => {
+  let held = secret,
+    created = false;
+  const output = [];
+  const status = await login(["--live"], (line) => output.push(line), {
+    vault: async () => ({
+      absent() {},
+      create: () => ((created = true), { id: "new", confirm: () => true }),
+    }),
+    clipboard: { read: () => held, clear: () => (held = "") },
+    pause: async () => {},
+    request: async (url) => {
+      held = "something newer";
+      const result = url.endsWith("/tokens/verify")
+        ? { status: "active" }
+        : { name: staging.name, uuid: staging.uuid };
+      return { ok: true, json: async () => ({ success: true, result }) };
+    },
+  });
+  assert.equal(status, 0, output.join(" "));
+  assert.ok(created);
+  assert.equal(held, "something newer");
+});
+for (const term of ["xterm", "dumb"])
+  test("Backspace removes the mistyped character, TERM=" + term, async (t) => {
+    const before = process.env.TERM;
+    process.env.TERM = term;
+    t.after(() => {
+      if (before === undefined) delete process.env.TERM;
+      else process.env.TERM = before;
+    });
+    const input = new PassThrough();
+    input.isTTY = true;
+    const pending = readHidden(input, new PassThrough());
+    input.write(secret + "x\x7f\r");
+    assert.equal(await pending, secret);
+  });
