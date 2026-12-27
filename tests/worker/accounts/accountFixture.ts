@@ -32,6 +32,10 @@ type Reply = {
   devices: Payload[];
   world: boolean;
   error: string;
+  current: Payload | null;
+  ownedIds: string[];
+  reachedLevel: number;
+  balloons: string | null;
   pictureConflict: boolean;
   best: number;
 };

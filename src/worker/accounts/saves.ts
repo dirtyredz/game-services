@@ -1,7 +1,7 @@
 import { hash } from "../access.ts";
 import { check, type Body } from "./eligibility.ts";
 import { publishProfile } from "../pictures.ts";
-import { progress } from "./progress.ts";
+import { progress, storeFields } from "./progress.ts";
 import { active, type Session } from "./sessions.ts";
 
 type Profile = {
@@ -14,28 +14,47 @@ type Profile = {
   progress: number;
   saved: number;
 };
-const columns = "id,name,picture,revision,rules,best,progress,saved";
+type StoredProfile = Profile & {
+  reachedLevel: number;
+  ownedIds: string;
+  background: string | null;
+  launcher: string | null;
+  balloons: string | null;
+};
+const columns =
+  "id,name,picture,revision,rules,best,progress,saved,reached_level AS reachedLevel,owned_ids AS ownedIds,background,launcher,balloons";
+
+function decode(row: StoredProfile, game: Session["game"]) {
+  const { reachedLevel, ownedIds, background, launcher, balloons, ...profile } = row;
+  return {
+    ...profile,
+    ...(game === "star-sling"
+      ? { reachedLevel, ownedIds: JSON.parse(ownedIds) as string[], background, launcher, balloons }
+      : {}),
+  };
+}
 
 export async function restore(ctx: Session) {
   const { db, account, game } = ctx;
-  const rows = await db.batch([
+  const rows = await db.batch<StoredProfile>([
     ...active(ctx),
     db
       .prepare(`SELECT ${columns} FROM profiles WHERE account=? AND game=? ORDER BY id`)
       .bind(account, game),
   ]);
-  return { profiles: rows.at(-1)!.results };
+  return { profiles: rows.at(-1)!.results.map((row) => decode(row, game)) };
 }
 
 async function owned(ctx: Session, id: string) {
   const { db, account, game } = ctx;
-  const rows = await db.batch<Profile>([
+  const rows = await db.batch<StoredProfile>([
     ...active(ctx),
     db
       .prepare(`SELECT ${columns} FROM profiles WHERE id=? AND account=? AND game=?`)
       .bind(id, account, game),
   ]);
-  return rows.at(-1)!.results[0];
+  const row = rows.at(-1)!.results[0];
+  return row && decode(row, game);
 }
 
 type Receipt = {
@@ -83,6 +102,7 @@ export async function save(ctx: Session, body: Body, mode: "attach" | "preview" 
           "rules",
           "best",
           "progress",
+          ...(game === "star-sling" ? storeFields : []),
         ].includes(k),
     )
   )
@@ -126,15 +146,25 @@ export async function save(ctx: Session, body: Body, mode: "attach" | "preview" 
   if (profile !== undefined && !existing) return 404;
   const best = Math.max(existing?.best ?? 0, input.best);
   const level = Math.max(existing?.progress ?? 0, input.progress);
+  const store = {
+    reachedLevel: Math.max(existing?.reachedLevel ?? 1, input.reachedLevel ?? 1),
+    ownedIds: [...new Set([...(existing?.ownedIds ?? []), ...(input.ownedIds ?? [])])],
+    background: input.background ?? existing?.background ?? null,
+    launcher: input.launcher ?? existing?.launcher ?? null,
+    balloons: input.balloons ?? existing?.balloons ?? null,
+  };
+  const ownedIds = JSON.stringify(store.ownedIds);
+  if (mode === "save" && revision !== existing?.revision) return 409;
+  if (ownedIds.length > 8192) return 422;
   if (mode === "preview")
     return {
+      ...(game === "star-sling" ? store : {}),
       current: existing ?? null,
       best,
       progress: level,
       pictureConflict: !!existing && picture !== undefined && existing.picture !== picture,
     };
   if (typeof operation !== "string") return 400;
-  if (existing && revision !== existing.revision) return 409;
   const id = existing?.id ?? crypto.randomUUID();
   const next = (existing?.revision ?? 0) + 1;
   const values = [
@@ -145,17 +175,22 @@ export async function save(ctx: Session, body: Body, mode: "attach" | "preview" 
     best,
     level,
     now,
+    store.reachedLevel,
+    ownedIds,
+    store.background,
+    store.launcher,
+    store.balloons,
   ];
   const write = existing
     ? db
         .prepare(
-          `UPDATE profiles SET name=?,picture=?,revision=?,rules=?,best=?,progress=?,saved=? WHERE id=? AND revision=? AND account=? AND game=?`,
+          `UPDATE profiles SET name=?,picture=?,revision=?,rules=?,best=?,progress=?,saved=?,reached_level=?,owned_ids=?,background=?,launcher=?,balloons=? WHERE id=? AND revision=? AND account=? AND game=?`,
         )
         .bind(...values, id, existing.revision, account, game)
     : db
         .prepare(
-          `INSERT INTO profiles(name,picture,revision,rules,best,progress,saved,id,account,game)
- SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM profiles WHERE account=? AND game=?)<64`,
+          `INSERT INTO profiles(name,picture,revision,rules,best,progress,saved,reached_level,owned_ids,background,launcher,balloons,id,account,game)
+ SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM profiles WHERE account=? AND game=?)<64`,
         )
         .bind(...values, id, account, game, account, game);
   try {

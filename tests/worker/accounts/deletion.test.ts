@@ -13,7 +13,9 @@ test("game participation requires deliberate enrollment and erases separately fr
   assert.equal((await math.call("auth/recover", { key }, 409)).error, "enrollment_required");
   await math.call("accounts/enroll", { key });
   assert.deepEqual((await math.call("profiles")).profiles, []);
+  await math.call("profiles/attach", { ...player, best: 6, progress: 4, ownedIds: [] }, 422);
   await math.call("profiles/attach", { ...player, best: 6, progress: 4 });
+  assert.ok(!("ownedIds" in (await math.call("profiles")).profiles[0]));
   await math.call("accounts/remove-game", { confirm: "account" }, 400);
   await math.call("accounts/remove-game", { confirm: "game" });
   await math.call("profiles", {}, 403);
