@@ -22,7 +22,9 @@ Use the shared plan G7.3 reached-level formula, including level 334 from 9,990. 
 
 ## S1 Worker source and authority
 
-Imported the Worker, tests, migrations and runner from Star Sling main at `c3f9ea4c00aa0eec622a9b331005e0a6b1080bb0` (dk-8b922a53). Star Sling retains deploy and database authority. Re-pin at cutover and measure family preservation before live changes. Reserve `0007` for Star Sling child names (dk-a81c9954). That migration was absent from the pinned main.
+The staging baseline is game-services `32149376c384b2e6788732e8e6865f3430f1f0d7` (Star Sling v0.1.13). S1 ports the Family delta from Star Sling `93f2b6c437b1c7612dd768085263528351e0bac2`, including unchanged 0007 blob `a4d03fce3323bb47d988d3df6242ae0e88f7d218`. Recheck both pins at handoff.
+
+Sequence (a) lets Star Sling release names first. Production requires a contiguous ledger through 0007. Staging already has 0008 and 0009, so it fills missing filenames in sorted order. The additive account and World tables stay dormant. This lets rollback reactivate the recorded Family version without rewinding progress. See [S1 chosen scope](plans/game-services-s1.md#chosen-scope).
 
 ## Cloudflare enrollment (dk-e7965b2a)
 

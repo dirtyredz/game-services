@@ -7,7 +7,7 @@ See `docs/`. Work items: Docket (`dk`, see AGENTS.md).
 
 ```text
 src/
-  worker/            entry and Family (v2)
+  worker/            Family entry (v2), roster.ts for nickname setup
     accounts/        account API (v3)
     world/           World standings
   android/game-services/
@@ -37,7 +37,7 @@ docs/
   enrollment, ranked turns, standings and reporting. See `docs/ADOPTION.md`.
 - `anu.commands.json` defines the Android fast gate.
 - `db/migrations/` holds the ordered D1 SQL chain. `wrangler.toml` binds a local database, with an `env.staging` block for staging.
-- `scripts/cloudflare/` holds the guarded runner. `tests/cloudflare/`
+- `scripts/cloudflare/` holds the guarded runner. `run.mjs` selects transport and credentials, `targets.mjs` pins resources and snapshots commits, `deploy.mjs` owns activation and rollback, and `data.mjs` shares ledger and inventory checks with offline `rehearse.mjs`. `tests/cloudflare/`
   covers offline commands, synthetic remote responses and the empty D1 migration test.
 - `scripts/owner/`: owner-run PowerShell steps; `owner-run.ps1` is copied verbatim (1.0.0) from
   `~/.claude/templates/scripts`.

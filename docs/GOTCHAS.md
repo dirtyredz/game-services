@@ -11,8 +11,9 @@
   A missing roster field fails refresh. A missing player pauses writes until reconfirmed.
   Explicit removal or a 410 response permanently discards that player's queued work.
 - Both `0005` migrations are required. Keep their full filenames and bytes. The local D1 test checks the imported SHA-256 hashes and applies all files in filename order.
-- Keep `0007` reserved. Account tests add `0008` and `0009` after the legacy fixture. Cloudflare cutover histories must describe a contiguous prefix ending before `0006`.
+- Staging can end in 0006, 0008, 0009, 0007. Production requires the ordered prefix through 0007. Never replay 0006. Request both `totals=1&roster=1` for unplayed names.
 - Apply through `0009` even when World is off. Deletion and expiry include World records. The offline runner pins `WORLD` to `off` independently of family sharing.
 - Google is unavailable without the matching `GOOGLE_STAR_SLING` or `GOOGLE_MATH_HYPERDRIVE` audience. Tests replace the Google JWKS HTTP response in Node only. Never add a test issuer, key or endpoint switch to Worker configuration.
-- `npm run migrate:local` persists local D1 under `.wrangler/`. The fast test uses a fresh disposable database. The live runner target is a placeholder. The CLI refuses `--live` for both targets and staging `create` only previews verification of an existing database.
-- `wrangler.toml` `[env.staging]` is deployed with plain Wrangler and `--env staging`. Environment blocks do not inherit `vars` or D1 bindings, so both are repeated there. `checkConfig` pins the whole file, so change `targets.mjs` with it. A plain `wrangler deploy` without `--env` targets the local placeholders.
+- `npm run migrate:local` persists local D1 under `.wrangler/`. The fast test uses a fresh disposable database.
+- Keep exports private outside Git. Use the same checkout throughout cutover. The first production `versions` with family sharing and no WORLD binding records the old version in ignored `.tmp/star-sling-old-version`. Verified staging BASE deploy with sharing on records `.tmp/game-services-staging-old-version`. Preserve those files and compare with independent evidence. Stop on drift.
+- Sharing off still permits member writes. Only maintenance serves 503 everywhere. A rollback switches Worker versions and leaves D1 intact. Plain Wrangler uses local placeholders by default. The runner generates pinned remote configs separately.

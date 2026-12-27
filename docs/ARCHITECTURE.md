@@ -8,7 +8,7 @@ and drains work before opening another database.
 The client registers via `/v1/devices` on demand. Family operations use `/v2`. Refresh
 verifies membership and terms, reconciles pending scores and pictures, and confirms
 the union of earned scores and unplayed roster names. See [Android adoption](ADOPTION.md).
-Worker import and live cutover are separate S1 work.
+S1 serves Star Sling Family only. The Worker reads earned scores and unplayed names in one query. Only account tests set the boolean that admits v3, support, other games and account cleanup.
 The Worker registers devices at `/v1/devices`. It authenticates `/v2` requests against D1 and derives board membership from the device. The board handlers manage invitations, terms and membership. Scores, pictures and moderation use that board context. The scheduled handler expires invitations and rate limits.
 
 Migration 0008 adds game-bound installation consent, shared credentials and explicit per-game enrollments. The account's game records its origin. Session, profile and receipt queries use the enrollment. Existing device hashes remain Star Sling credentials. Math Hyperdrive hashes include a game prefix.
@@ -33,6 +33,4 @@ Migration 0009 separates World entries from saves. An issued attempt records gam
 
 Operators review `world_reports` against `world_entries` by game and target profile. With a trusted D1 binding, call `moderateWorld(db, game, profile, alias, action)` in `scripts/cloudflare/world.mjs`. Both actions require the reviewed alias still to match and clear attempts and reports against the entry. `reset` hides the score until a different alias is chosen. `remove` clears the score and suspends that profile. No public route grants operator powers.
 
-`wrangler.toml` keeps `BOARD_SHARING` and `WORLD` off. Its `[env.staging]` block names the `game-services-staging` Worker and D1 on workers.dev. The Cloudflare runner builds previews from committed Worker and SQL blobs. Its CLI has no remote transport or enrollment authority.
-
-Cloudflare token enrollment follows in a separate change.
+`wrangler.toml` keeps `BOARD_SHARING` and `WORLD` off. Its `[env.staging]` block names the `game-services-staging` Worker and D1 on workers.dev. The guarded runner snapshots committed Worker and SQL blobs. Migration and deployment are separate operations. Production keeps the existing Star Sling D1 and starsling.dirtyredz.com origin. Star Sling retains authority until its lead freezes operations and transfers exclusive control. Staging uses its own D1 and credential. See [S1](plans/game-services-s1.md#chosen-scope).

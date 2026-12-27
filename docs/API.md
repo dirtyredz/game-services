@@ -1,4 +1,13 @@
-# Account, recovery and World API
+# Game API
+
+## S1 Family
+
+POST `/v1/devices` with no body and an omitted or Star Sling game header (`X-Game-Id: star-sling`). Use the returned bearer on v2. Other registrations, `/v3/*`, `/delete-account` and `/recovery-help` return 404 in S1.
+
+- POST `/v2/board/name` with JSON `{name}` only. Members need current terms even on board 0. Use 2-12 Latin letters after trimming and NFC normalization. Repeats return `{added:true}` without replacing spelling. Removed names return 410 and a new name beyond 32 distinct score, picture and roster keys returns 409.
+- GET `/v2/scores?totals=1&roster=1` returns `{scores,roster}`. Each unplayed roster entry has a name and optional pictureId. Earned zeroes stay in scores. Without both flags the response has only scores.
+
+## Account, recovery and World (tests only)
 
 Each game supplies its own screens. Keep guest play offline. Register only after a deliberate online action. The Worker has no production audience configured here.
 

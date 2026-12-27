@@ -17,6 +17,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/owner/owner-run.test
 dk check
 ```
 
+For S1 also run `npm run migrate:local` and `npm run deploy` (offline bundle). Preview `node scripts/cloudflare/run.mjs <arguments>` without the execution flag. Follow [S1 chosen scope](docs/plans/game-services-s1.md#chosen-scope) for authorized vault-only operations and exclusive handoff.
+
 For Android changes, run `fastCheck` from `anu.commands.json` on ANU only. Use `anu_sync` on
 committed HEAD, wait for success, then `anu_run` with that SHA as `revision`. Wait for the shared
 queue. Run one heavy job at a time. No local Gradle or emulator. The job runs the library's debug
