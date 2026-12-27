@@ -35,6 +35,7 @@ Child names (migration 0007) is unreleased Star Sling work (`work/dk-a81c9954/s1
 
 **Cut:** `inspect` and `bootstrap` verbs, `migrations.mjs` and the policy table, runtime hashes on already-applied files (pin 0007, assert the earlier bytes in a test), disposable extra D1, conditional token rotation, dual-side moderation, a separate runbook file (this plan holds the commands).
 **Deferred:** same-signer upgrade runs (S2, no APK ships at cutover), token narrowing (`dk-86386f99`), Star Sling archiving its old source.
+**Runbook notes (from the staging rehearsal):** (1) route checks retry after an upload, because a new version takes seconds to reach every edge; a verification failure does not mean nothing was deployed, so read `versions` before acting. (2) Cloudflare `/settings` describes the latest upload, not the served version, so the runner reads the served version; a rollback after `maintenance` depends on this.
 **Baseline timing:** before the live cutover (the parent's later "Parallel build" amendment), not before developer dispatch.
 
 ### Exact live commands
