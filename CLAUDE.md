@@ -21,8 +21,10 @@ For S1 also run `npm run migrate:local` and `npm run deploy` (offline bundle). P
 
 For Android changes, run `fastCheck` from `anu.commands.json` on ANU only. Use `anu_sync` on
 committed HEAD, wait for success, then `anu_run` with that SHA as `revision`. Wait for the shared
-queue. Run one heavy job at a time. No local Gradle or emulator. The job runs the library's debug
-JVM tests and assembles the debug AAR with JDK 21 and SDK 36.
+queue. Run one heavy job at a time. No local Gradle or emulator. The job runs ktlint
+(`ktlintCheck`, main, test and Gradle script sources; rules in `.editorconfig`), the library's debug
+JVM tests and assembles the debug AAR with JDK 21 and SDK 36. Kotlin warnings, including unused
+variables, are errors; ktlint rejects unused imports.
 
 The structure review gates publishing (`.git/hooks`).
 
