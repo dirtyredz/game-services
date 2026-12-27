@@ -65,3 +65,13 @@ Once sintegrate is on `main`, remove the other worktrees and merged branches.
 Round 1 (6:04 PM): FAIL on the token script only: P0 it can clear a newer clipboard entry after storing; P1 Backspace under TERM=dumb in `--prompt`. All lens dispositions agreed. Both sent to the developer working in `token-enroll`; then merge into `sintegrate`, retake, delta sign-off (round 2), clear, merge, push.
 
 Also for S1: the imported Worker has no child-name roster routes (`POST /v2/board/name`, `roster` opt-in) that the Android library calls; the re-pin must bring 0007 and them.
+
+## Round 2 sign-off (6:10 PM): FAIL, escalated to Skippy
+
+Reviewed `073f8a8` (now the `sintegrate` tip; report `.tmp/signoff3-report.md`). The Backspace fix passed. Nothing is merged or pushed. A third round needs Skippy's call.
+
+- P0 `scripts/cloudflare/token-input.mjs:55`: the Enter prompt echoes anything typed or pasted, so a pasted token lands in terminal scrollback. **Affects the owner's command today: copy, then press Enter only, never paste at the prompt.**
+- P0 `scripts/cloudflare/login.mjs:151`: a clipboard value copied between the last read and the clear can still be erased.
+- P0 `docs/plans/game-services.md` (Validation): the plan has no acceptance check for the new enrollment behaviour and there is no validator report.
+
+Proposed fix (not started): read the Enter prompt through the existing non-echoing reader; stop clearing the clipboard at all and tell the owner to clear it, which removes the race; add an enrollment check to the plan (post-apply: the owner's successful run) or have the validator compare `d059815` with the fixed SHA. Then one delta sign-off.
