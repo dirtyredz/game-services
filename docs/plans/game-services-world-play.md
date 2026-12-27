@@ -1,4 +1,14 @@
-# game-services world play (draft, not approved; do not build)
+# game-services world play (approved; Release 1 building)
+
+## Amendment, 2026-12-27 (owner approval, Mailbox `star-sling-world-play-v3-1227`)
+
+The owner approved the plan and mockups. This section overrides the Chosen scope and draft below. Source: Star Sling `docs/plans/star-sling-world-play.md`, "Owner approval" and "Release 1 service slices and API contract". Reviews and deploys still need Skippy's OK.
+
+- **Release 1 (World off):** G1 `dk-98de62d3`, then G2 `dk-2873d237` with the public `InstallationStorage.credential`. G3 to G5 and the public start level ship with Release 2.
+- **Support pages:** Star Sling only, GET and POST, no game selector or shared-account wording. This reverses the cut of support-form filtering below.
+- **G2.4 publish:** dropped. Star Sling never calls `AccountSession.publish`.
+- **Migration `0010`:** progress columns and the blocks table. Agree the G3 to G5 and start-level contract before it is final.
+- **Owner asks added:** "Only new, server-checked games go public (harder to fake)". Start a public game at any saved level: "Yes". The server check stays invisible on every game: there is one game and no public or local mode.
 
 ## Chosen scope
 
