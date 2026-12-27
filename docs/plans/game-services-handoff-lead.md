@@ -39,7 +39,7 @@ You are the project lead for game-services. Report to Skippy (`report_to_skippy`
 
 ## Waiting on
 
-- **S1 live cutover:** Skippy's Star Sling release-1 signal. Family preservation baseline is measured before it (plan, Validation).
+- **S1: signal received (Skippy, 2026-12-26 evening).** Star Sling release 1 is live: F3 verified (migration 0006, family Worker `cde1be8d`), v0.1.13 published. S1 may be **planned** now: re-pin Worker, migrations (incl. 0007 and the roster routes if accepted) and config to what shipped, and measure the family preservation baseline before any cutover. **No live change to Star Sling production without first reporting the exact commands to Skippy**, as was done for F3.
 - **Owner, unanswered (defaults in force):** family board membership is per game with explicit join; under-13 devices may hold a recoverable account within the closed family only, never World.
 - Before real players: privacy/consent/SDK review, World word-catalogue review, deletion-request ownership check and backup retention.
 - A full-repo structure review has never run (session-start hook asks; not requested).
