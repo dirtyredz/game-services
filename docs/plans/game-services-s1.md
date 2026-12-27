@@ -9,11 +9,21 @@
 | 5 | "no shared screens its api and app internals only each app build its own screens to connect" — Owner, 2026-12-26, Mailbox answer recorded in `docs/plans/game-services.md` | S1.2, S1.4 | Exercise the transferred API through Star Sling's own installed phone and wall interfaces. No shared screens or APK replacement at cutover. | kept |
 | 6 | "Lets do that then and get to work" — Owner via Skippy, 2026-12-26, Star Sling `dk-a81c9954`, accepting parent-entered child names | S1.2, S1.4 | A grown-up enters a nickname once. Another member sees it before play, without a manufactured score. | kept |
 
+## Outcome
+
+**S1 is done** (2026-12-26, US Central). game-services is the only authorized deploy and migration path for the `star-sling` Worker and D1. The sections after this one are the pre-cutover plan and its runbook.
+
+- Writer freeze from 8:25 PM; cutover B1-B10 8:31-8:34 PM. No stop condition, rollback or maintenance.
+- Serving version `9d45afd1-452b-4982-b531-b6ce9eaef3d7` at 100%, `BOARD_SHARING=family`, `WORLD=off`, deployed from `7cd7ad40ac9e7436a7ab00a7bbe83679d1a5efe1`. D1 `042df20f-2b0c-4933-87b4-bfa70fa54495`, ledger through 0009. Deploy probes: scores 401, `/v3` and support pages 404. Pre-cutover version (rollback pin): `b4448df6-f2b2-449d-9cd3-c8ef3dba1101`.
+- Post-apply validator (GPT-6, Astra lane): **PASS**. All exports and the live read are identical across the 10 protected tables. Star Sling at `6accbdcab0616691457ae6e04dc840cbc406141e` (its `origin/main`, permanent write freeze) refused 15/15 supported write invocations. Its runner has no standalone `maintenance` verb, and its maintenance path (`recover`) refuses. Evidence: `C:\Users\dirty\projects\.worktrees\game-services\evidence-s1-live-7cd7ad4`.
+- Still not blocked (accepted): hand-run Wrangler, the FCC broker (can apply 0006 and remove devices), the existing Star Sling Cloudflare token, older checkouts and worktrees.
+- Real-data checks: the owner checked the phone (names, bests and pictures all there). **The wall board is not checked** (the owner couldn't), and server evidence for it is unconfirmed: only member 1 was seen after cutover, and `last_seen` is written before authorization checks (`src/worker/access.ts`). Skippy asks the owner later, so owner asks 1 and 5 are not confirmed for the wall.
+
 ## Chosen scope
 
-Lead decision after the plan trimmer, 2026-12-26. **This section overrides everything below.** Nothing is built, and nothing live happens until Skippy picks a sequence.
+Lead decision after the plan trimmer, 2026-12-26. **This section overrides everything below.** Built and cut over; see [Outcome](#outcome).
 
-### Sequencing (Skippy picks)
+### Sequencing (Skippy picked (a))
 
 Child names (migration 0007) is unreleased Star Sling work (`work/dk-a81c9954/s1`), being validated on staging by the Star Sling lead. Two leads never change the live database independently.
 
@@ -53,7 +63,7 @@ Each is `node scripts/cloudflare/run.mjs <arguments>`, run first without `--live
 
 **Then:** the Star Sling lead freezes, disables its deploy and migration entry points, and confirms nothing is in flight. Only one writer exists from here on.
 
-**B. Cutover, from `C:\Users\dirty\projects\game-services` (planned interface, runnable once built):**
+**B. Cutover, from `C:\Users\dirty\projects\game-services` (run 2026-12-26):**
 
 1. `versions --live` (still `OLD_VERSION`, D1 `042df20f-2b0c-4933-87b4-bfa70fa54495`, `BOARD_SHARING=family`; stop on drift)
 2. `inventory --live` (ledger `F,N`, that is through 0007; the runner refuses production migration without it; stop otherwise)
@@ -315,9 +325,4 @@ A failure retains game-services as the sole operator. Report the final result to
 
 ## Open questions / assumptions
 
-- **0007 live status remains unverified.** The release tag excludes it. The authorized ledger and schema inspection resolves this operationally without guessing or replaying SQL.
-- The Star Sling lead must identify the accepted child-name revision before deployment. Plan against `93f2b6c`, whose Worker and migration bytes match `465c554`. Acceptance of the feature is distinct from validation of that branch.
-- Assume the existing production sharing value is `family`, as reported after F3. If inspection differs, stop and report the exact preservation command to Skippy before proceeding.
-- Assume the existing Star Sling vault credential can be placed under exclusive game-services operational custody. Its existing scoped Worker grant is preferable to widening the new staging token. Resolve any overlapping authorization before the transfer.
-- Token enrollment remains a separate follow-up. The staging Worker may still be absent. Neither condition requires changing the product or widening S1.
-- The implementation and all remote verification remain outstanding. This plan used read-only repository and Git inspection. No builds, tests, credential access, remote operations or production changes were performed.
+The pre-cutover assumptions are settled by [Outcome](#outcome). Open: the wall-board check, and token narrowing (`dk-86386f99`).
