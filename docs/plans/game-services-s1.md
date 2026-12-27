@@ -71,11 +71,24 @@ Each is `node scripts/cloudflare/run.mjs <arguments>`, run first without `--live
 Worker, SQL and Worker tests at that SHA are identical to the ported `93f2b6c`: no re-pin. Skippy coordinates the freeze.
 
 - **Starts** after the A reads, when the Star Sling lead confirms: no operation in flight; no `--live` use of its runner (migrate, deploy, maintenance, rollback, recover, reapply, moderate), no hand-run Wrangler or other use of the Star Sling credential, no schedule or FCC path that writes; and its write entry points are disabled by a commit (reads may stay).
-- **Checked by:** reading that commit; B1 showing the same version as A1 with no newer deployment in the list; B2 matching A2 apart from real play. The vault item stays readable, so this is detection, not a technical lock.
+- **Checked by:** reading that commit; B1 showing the same version as A1 with no newer deployment in the list; the A6 and B4 exports matching apart from real play (amendment below; not B2 against A2). The vault item stays readable, so this is detection, not a technical lock.
 - **Maximum 60 minutes** to B10 (expected about 20). Not past B6 (migrate) after 30 minutes: abort, nothing has changed, lift the freeze. After B6, deploy authority stays with game-services; if not verified at 60 minutes, `rollback` (data intact) or `maintenance` (data in doubt) and escalate.
 - Family devices stay idle during the window. The game itself is not frozen.
 
 **Stop and rollback:** section C below: `rollback OLD_VERSION --live` if data is intact; `maintenance --live` and escalate if it is not. The runner records what it last activated in `.tmp/star-sling-old-version.latest` and later deploys require it to be serving. D1 is never rewound in an ordinary rollback.
+
+#### Amendment 2026-12-26 (accepted by Skippy)
+
+1. **Freeze comparison.** The old and new runners hash different fields, so B2 cannot be matched against A2. After B4 and before B6, run both locally without a token and compare the outputs:
+
+   ```powershell
+   node scripts/cloudflare/rehearse.mjs C:\private\game-services\s1\baseline.sql
+   node scripts/cloudflare/rehearse.mjs C:\private\game-services\s1\cutover-before.sql
+   ```
+
+   The second run is B5. Any difference that is not real play is a stop condition. Do not use the two-file form here: it rejects a second export with pending migrations.
+2. **Maintenance.** Run `versions --live` straight after `maintenance --live`, as section C requires, before `bookmark` and `export`.
+3. **Abort before B6.** Delete `.tmp/star-sling-old-version` in the game-services checkout, so a retry cannot keep a stale rollback pin.
 
 ## Goal
 
