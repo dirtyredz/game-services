@@ -52,6 +52,8 @@ Child names (migration 0007) is unreleased Star Sling work (`work/dk-a81c9954/s1
 
 Each is `node scripts/cloudflare/run.mjs <arguments>`, run first without `--live` (expect `Dry run`), then with it, through `run_with_secrets` with only `STAR_SLING_CF_TOKEN` = `op://Agents/Star Sling Cloudflare/credential`. The lead reports the expanded list to Skippy again before running it.
 
+Credential changed (dk-3efd7654): the runner now reads `GAME_SERVICES_CF_TOKEN` = `op://Agents/Game Services Cloudflare/credential` for production too. The `STAR_SLING_CF_TOKEN` mappings in this plan for game-services are historical.
+
 **A. Read-only baseline, from `C:\Users\dirty\projects\star-sling` (existing runner; under (a), after child names is live):**
 
 1. `versions --live` (one version at 100%; record `OLD_VERSION`)

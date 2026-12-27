@@ -11,10 +11,10 @@ You are the project lead for game-services. Report to Skippy (`report_to_skippy`
 
 ## Production operations
 
-- `node scripts/cloudflare/run.mjs <args>`, first without `--live` (expect `Dry run`), then with it, via `mcp__onepassword-vault__run_with_secrets` with only `STAR_SLING_CF_TOKEN` = `op://Agents/Star Sling Cloudflare/credential`, from a clean `main` == `origin/main`.
+- `node scripts/cloudflare/run.mjs <args>`, first without `--live` (expect `Dry run`), then with it, via `mcp__onepassword-vault__run_with_secrets` with only `GAME_SERVICES_CF_TOKEN` = `op://Agents/Game Services Cloudflare/credential` (account ID unchanged), from a clean `main` == `origin/main`.
 - Deploys need the pin files in the main checkout's `.tmp/` ([Gotchas](../GOTCHAS.md)). Never delete them.
 - Rollback and stop conditions: section C of the [S1 plan](game-services-s1.md). D1 is never rewound in an ordinary rollback.
-- Still not blocked (accepted): hand-run Wrangler, the FCC broker (can apply 0006 and remove devices), the existing Star Sling Cloudflare token, older Star Sling checkouts and worktrees.
+- Still not blocked (accepted): hand-run Wrangler, the FCC broker (can apply 0006 and remove devices), the existing Star Sling Cloudflare token until it is revoked (dk-3efd7654), older Star Sling checkouts and worktrees.
 - Private exports (family data, never commit): `C:\private\game-services\s1\{baseline,cutover-before,cutover-after}.sql`.
 
 ## Staging

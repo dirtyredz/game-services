@@ -312,3 +312,13 @@ test("production and staging cannot be redirected or release 0006", () => {
   ])
     assert.throws(() => parse(input.split(" ")));
 });
+
+test("production and staging read the same Game Services token", () => {
+  const dir = join(root, "scripts/cloudflare");
+  for (const name of readdirSync(dir).filter((n) => n.endsWith(".mjs")))
+    assert.doesNotMatch(
+      readFileSync(join(dir, name), "utf8"),
+      /STAR_SLING_CF_TOKEN/,
+      name,
+    );
+});
