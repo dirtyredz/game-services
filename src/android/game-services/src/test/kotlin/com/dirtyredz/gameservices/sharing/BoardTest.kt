@@ -3,9 +3,9 @@ package com.dirtyredz.gameservices.sharing
 import com.dirtyredz.gameservices.scores.DeviceRevoked
 import com.dirtyredz.gameservices.scores.ScoreRejected
 import com.dirtyredz.gameservices.scores.WorkerTransport
+import java.io.IOException
 import org.junit.Assert.*
 import org.junit.Test
-import java.io.IOException
 
 class BoardTest {
     @Test fun inviteOnlyModeDoesNotPostCreateButCanRecoverMembership() {
@@ -36,11 +36,13 @@ class BoardTest {
     private val upgrade = Installation(true, Membership(0), true, provisional = true)
 
     @Test fun upgradedDeviceShowsItsOldScoresBeforeAnyAnswerIsConfirmed() {
-        for (age in listOf(null) + DeviceAge.entries) for (enabled in listOf(true, false)) {
-            val device = upgrade.copy(age = age, enabled = enabled)
-            assertNull(device.active)
-            assertEquals("scores.db", device.database)
-            assertEquals("", device.preferenceSuffix)
+        for (age in listOf(null) + DeviceAge.entries) {
+            for (enabled in listOf(true, false)) {
+                val device = upgrade.copy(age = age, enabled = enabled)
+                assertNull(device.active)
+                assertEquals("scores.db", device.database)
+                assertEquals("", device.preferenceSuffix)
+            }
         }
     }
 
@@ -98,9 +100,12 @@ class BoardTest {
         phone.close()
         assertFalse(familyHq.canRequest)
         assertEquals("Sharing disabled", assertThrows(IOException::class.java) { http.register() }.message)
-        assertEquals("Sharing disabled", assertThrows(IOException::class.java) {
-            http.request("/v2/board", "token")
-        }.message)
+        assertEquals(
+            "Sharing disabled",
+            assertThrows(IOException::class.java) {
+                http.request("/v2/board", "token")
+            }.message
+        )
         val local = BoardScope(false)
         assertFalse(local.canRequest)
         assertFalse(run.canSaveTo(local))

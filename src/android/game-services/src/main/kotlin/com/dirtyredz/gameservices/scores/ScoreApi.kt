@@ -1,10 +1,10 @@
 package com.dirtyredz.gameservices.scores
 
 import com.dirtyredz.gameservices.players.*
-import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import org.json.JSONObject
 
 data class Standing(val player: PlayerName, val score: Int?, val picture: PlayerPicture? = null)
 
@@ -29,10 +29,17 @@ internal class WorkerScores(private val http: WorkerTransport, private val token
         check(ack.get("name") == choice.player.display && ack.get("pictureId") == choice.picture.id)
     }
 
-    override fun submit(row: Best) = parse(http.request(scores, token, "POST", JSONObject()
-        .put("name", row.player.display).put("score", row.score)
-        .put("timingVersion", 6).put("durationMs", requireNotNull(row.durationMs))
-        .put("startLevel", row.startLevel)))
+    override fun submit(row: Best) = parse(
+        http.request(
+            scores,
+            token,
+            "POST",
+            JSONObject()
+                .put("name", row.player.display).put("score", row.score)
+                .put("timingVersion", 6).put("durationMs", requireNotNull(row.durationMs))
+                .put("startLevel", row.startLevel)
+        )
+    )
 
     override fun standings(): List<Standing> {
         val response = http.request("$scores&roster=1", token)
@@ -40,23 +47,27 @@ internal class WorkerScores(private val http: WorkerTransport, private val token
             val rows = response.getJSONArray(field)
             return List(rows.length()) {
                 val row = rows.getJSONObject(it)
-                Standing(player(row), if (scored) score(row) else null,
-                    PlayerPicture.fromId(row.opt("pictureId") as? Int))
+                Standing(
+                    player(row),
+                    if (scored) score(row) else null,
+                    PlayerPicture.fromId(row.opt("pictureId") as? Int)
+                )
             }
         }
         return players("scores", true) + players("roster", false)
     }
 
     private fun player(row: JSONObject) = requireNotNull(PlayerName.parse(row.get("name") as String))
-    private fun score(row: JSONObject) = (row.get("score") as Int).also { require(it in 0..maxSharedScore) }
+    private fun score(row: JSONObject) = (row.get("score") as Int).also { require(it in 0..MAX_SHARED_SCORE) }
     private fun parse(row: JSONObject) = Best(player(row), score(row))
-
 }
 
 internal class WorkerTransport(private val base: String, private val enabled: () -> Boolean) {
     @Volatile private var active: HttpURLConnection? = null
 
-    fun disconnect() { active?.disconnect() }
+    fun disconnect() {
+        active?.disconnect()
+    }
 
     fun register() = request("/v1/devices", null, "POST").getString("token").also { require(it.isNotBlank()) }
 

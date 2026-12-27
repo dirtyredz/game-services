@@ -9,3 +9,8 @@ insert_final_newline = true
 indent_style = space
 indent_size = 4
 max_line_length = 120
+ktlint_code_style = android_studio
+# The sources use wildcard imports on purpose.
+ktlint_standard_no-wildcard-imports = disabled
+# Off by default since ktlint 1.8.
+ktlint_standard_no-unused-imports = enabled

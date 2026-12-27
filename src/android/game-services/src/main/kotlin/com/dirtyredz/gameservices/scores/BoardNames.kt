@@ -3,8 +3,12 @@ package com.dirtyredz.gameservices.scores
 import android.database.sqlite.SQLiteDatabase
 import com.dirtyredz.gameservices.players.PlayerName
 
-data class NameState(val confirmed: Set<String> = emptySet(), val hidden: Set<String> = emptySet(),
-    val removed: Set<String> = emptySet(), val unavailable: Set<String> = emptySet()) {
+data class NameState(
+    val confirmed: Set<String> = emptySet(),
+    val hidden: Set<String> = emptySet(),
+    val removed: Set<String> = emptySet(),
+    val unavailable: Set<String> = emptySet()
+) {
     val canUnhide get() = hidden.isNotEmpty()
     fun present(rows: List<Best>) = rows.filter { visible(it.player.key) }
     fun unscored(roster: List<PlayerName>, rows: List<Best>): List<PlayerName> {
@@ -33,7 +37,8 @@ interface BoardFlags : NameCache {
 
 internal class BoardNames(private val store: ScoreStore) : BoardFlags {
     override fun read() = store.readableDatabase.rawQuery(
-        "SELECT canonical, confirmed, hidden, removed FROM board_names", null
+        "SELECT canonical, confirmed, hidden, removed FROM board_names",
+        null
     ).use { cursor ->
         val confirmed = mutableSetOf<String>()
         val hidden = mutableSetOf<String>()

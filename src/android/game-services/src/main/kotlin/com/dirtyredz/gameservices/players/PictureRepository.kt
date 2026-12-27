@@ -47,10 +47,12 @@ internal class PictureRepository(
     }
 
     suspend fun merge(remote: List<PictureChoice>) = storage.withLock {
-        save(remote.filter { row ->
-            val current = choices[row.player.key]
-            row.player.key !in discarded && current?.pending != true && current?.localOnly != true &&
-                current?.picture != row.picture
-        })
+        save(
+            remote.filter { row ->
+                val current = choices[row.player.key]
+                row.player.key !in discarded && current?.pending != true && current?.localOnly != true &&
+                    current?.picture != row.picture
+            }
+        )
     }
 }

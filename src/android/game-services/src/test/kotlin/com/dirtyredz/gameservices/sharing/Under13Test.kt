@@ -27,11 +27,14 @@ class Under13Test {
     }
 
     @Test fun familyNeverOpensTheDeviceDatabases() {
-        for (legacy in listOf(false, true)) for (board in listOf(0L, 4L)) {
-            val family = Installation(legacy, Membership(board), true, age = DeviceAge.Under13, originalFamily = true)
-            assertEquals(board, family.active)
-            assertEquals("board-$board.db", family.database)
-            assertTrue(family.pickedNamesOnly)
+        for (legacy in listOf(false, true)) {
+            for (board in listOf(0L, 4L)) {
+                val family =
+                    Installation(legacy, Membership(board), true, age = DeviceAge.Under13, originalFamily = true)
+                assertEquals(board, family.active)
+                assertEquals("board-$board.db", family.database)
+                assertTrue(family.pickedNamesOnly)
+            }
         }
     }
 

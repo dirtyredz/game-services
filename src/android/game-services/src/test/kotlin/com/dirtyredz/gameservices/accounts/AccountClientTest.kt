@@ -1,20 +1,24 @@
 package com.dirtyredz.gameservices.accounts
 
 import com.dirtyredz.gameservices.sharing.DeviceAge
+import java.io.IOException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
-import java.io.IOException
 
 class AccountClientTest {
     private class Memory : AccountStorage {
         override var token: String? = null
         private var data: Fields = emptyMap()
-        override fun register(value: String) { token = value }
+        override fun register(value: String) {
+            token = value
+        }
         override fun read() = data
-        override fun write(state: Fields) { data = state }
+        override fun write(state: Fields) {
+            data = state
+        }
     }
 
     private val storage = Memory()
@@ -28,12 +32,25 @@ class AccountClientTest {
     private var wrongReceipt = false
     private val paths = mutableListOf<String>()
     private val bodies = mutableListOf<Fields?>()
-    private val profile = mapOf("id" to "one", "picture" to 1, "name" to null,
-        "best" to 12, "progress" to 1, "rules" to 1, "saved" to 900, "revision" to 1)
+    private val profile = mapOf(
+        "id" to "one",
+        "picture" to 1,
+        "name" to null,
+        "best" to 12,
+        "progress" to 1,
+        "rules" to 1,
+        "saved" to 900,
+        "revision" to 1
+    )
 
-    private fun pair(): Fields = mapOf("account" to account, "id" to "device$generation",
-        "access" to "a$rotations", "refresh" to "r$rotations",
-        "expires" to now + 600, "refreshUntil" to now + 10000)
+    private fun pair(): Fields = mapOf(
+        "account" to account,
+        "id" to "device$generation",
+        "access" to "a$rotations",
+        "refresh" to "r$rotations",
+        "expires" to now + 600,
+        "refreshUntil" to now + 10000
+    )
 
     private val api = AccountApi { path, token, access, body ->
         paths.add(path)
@@ -43,19 +60,25 @@ class AccountClientTest {
         rejection?.let { throw it }
         when (path) {
             "/v1/devices" -> mapOf("token" to "installation")
+
             "/v3/eligibility" -> requireNotNull(body)
+
             "/v3/auth/nonce" -> mapOf("nonce" to "challenge", "expires" to now + 300)
+
             "/v3/auth/key", "/v3/accounts/key" -> mapOf("key" to "display", "expires" to now + 300)
+
             "/v3/auth/register", "/v3/auth/recover", "/v3/accounts/enroll" -> {
                 generation++
                 pair()
             }
+
             "/v3/auth/refresh" -> {
                 assertNull(access)
                 assertEquals("r$rotations", body?.get("refresh"))
                 rotations++
                 pair()
             }
+
             else -> {
                 assertEquals("a$rotations", access)
                 when (path) {
@@ -63,20 +86,43 @@ class AccountClientTest {
                         assertNull(body)
                         mapOf("profiles" to listOf(profile, profile + ("id" to "two")))
                     }
-                    "/v3/profiles/preview" -> mapOf("current" to profile, "best" to 12,
-                        "progress" to 1, "pictureConflict" to true)
+
+                    "/v3/profiles/preview" -> mapOf(
+                        "current" to profile,
+                        "best" to 12,
+                        "progress" to 1,
+                        "pictureConflict" to true
+                    )
+
                     "/v3/profiles/attach", "/v3/saves" -> mapOf(
                         "operation" to if (wrongReceipt) "wrong" else body?.get("operation"),
                         "profile" to (body?.get("profile") ?: "one"),
-                        "revision" to if (path.endsWith("attach")) 1 else 2, "saved" to now)
-                    "/v3/accounts/devices" -> mapOf("current" to "device$generation",
-                        "devices" to listOf(mapOf("id" to "other", "game" to "star-sling",
-                            "authenticated" to 500, "lastSeen" to 880, "signedIn" to 0)))
+                        "revision" to if (path.endsWith("attach")) 1 else 2,
+                        "saved" to now
+                    )
+
+                    "/v3/accounts/devices" -> mapOf(
+                        "current" to "device$generation",
+                        "devices" to listOf(
+                            mapOf(
+                                "id" to "other",
+                                "game" to "star-sling",
+                                "authenticated" to 500,
+                                "lastSeen" to 880,
+                                "signedIn" to 0
+                            )
+                        )
+                    )
+
                     "/v3/accounts/revoke" -> mapOf("revoked" to true)
+
                     "/v3/accounts/rotate" -> mapOf("rotated" to true)
+
                     "/v3/accounts/sign-out-everywhere", "/v3/auth/sign-out" -> mapOf("signedOut" to true)
+
                     "/v3/profiles/delete", "/v3/accounts/delete", "/v3/accounts/remove-game" ->
                         mapOf("deleted" to body?.get("confirm"))
+
                     else -> error("Unexpected path")
                 }
             }

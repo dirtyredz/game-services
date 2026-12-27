@@ -1,11 +1,11 @@
 package com.dirtyredz.gameservices.accounts
 
-import org.json.JSONArray
-import org.json.JSONException
-import org.json.JSONObject
 import java.io.IOException
 import java.net.URI
 import javax.net.ssl.HttpsURLConnection
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
 
 class AccountRejected(val status: Int, val decision: String? = null) : IOException()
 class AccountUnavailable : IllegalStateException()
@@ -19,6 +19,7 @@ internal fun Fields.number(key: String) = when (val n = get(key)) {
     is Long -> n
     else -> throw IOException("Invalid number")
 }
+
 @Suppress("UNCHECKED_CAST")
 internal fun Any?.fields(): Fields = this as? Fields ?: throw IOException("Expected object")
 internal fun Fields.rows(key: String) = (get(key) as? List<*>)?.map { it.fields() }
@@ -43,8 +44,10 @@ internal fun parse(text: String): Fields = try {
 
 internal class AccountHttp(base: String, private val game: String) : AccountApi {
     private val origin = URI(base.trimEnd('/')).also {
-        require(it.scheme == "https" && it.host != null && it.userInfo == null &&
-            it.path.isEmpty() && it.query == null && it.fragment == null)
+        require(
+            it.scheme == "https" && it.host != null && it.userInfo == null &&
+                it.path.isEmpty() && it.query == null && it.fragment == null
+        )
     }
 
     override fun request(path: String, token: String?, access: String?, body: Fields?): Fields {
@@ -72,11 +75,18 @@ internal class AccountHttp(base: String, private val game: String) : AccountApi 
                     val decision = if (code == 401 || code == 409) {
                         try {
                             errorStream?.bufferedReader()?.use { parse(it.readText())["error"] as? String }
-                        } catch (_: IOException) { null }
-                    } else null
-                    throw AccountRejected(code, decision?.takeIf {
-                        it == "switch_credential" || it == "enrollment_required"
-                    })
+                        } catch (_: IOException) {
+                            null
+                        }
+                    } else {
+                        null
+                    }
+                    throw AccountRejected(
+                        code,
+                        decision?.takeIf {
+                            it == "switch_credential" || it == "enrollment_required"
+                        }
+                    )
                 }
                 return inputStream.bufferedReader().use { parse(it.readText()) }
             }

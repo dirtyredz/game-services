@@ -2,7 +2,7 @@ package com.dirtyredz.gameservices.players
 
 import android.database.sqlite.SQLiteOpenHelper
 
-internal const val createPictures = """CREATE TABLE player_pictures (
+internal const val CREATE_PICTURES = """CREATE TABLE player_pictures (
     canonical TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL,
     picture_id INTEGER NOT NULL CHECK(picture_id BETWEEN 0 AND 17), pending INTEGER NOT NULL)"""
 
@@ -13,7 +13,8 @@ interface PictureCache {
 
 internal class PictureStore(private val store: SQLiteOpenHelper) : PictureCache {
     override fun read() = store.readableDatabase.rawQuery(
-        "SELECT name, picture_id, pending FROM player_pictures", null
+        "SELECT name, picture_id, pending FROM player_pictures",
+        null
     ).use { cursor ->
         buildList {
             while (cursor.moveToNext()) {
@@ -29,8 +30,21 @@ internal class PictureStore(private val store: SQLiteOpenHelper) : PictureCache 
         db.beginTransaction()
         try {
             for (row in rows) {
-                db.execSQL("INSERT OR REPLACE INTO player_pictures VALUES (?,?,?,?)",
-                    arrayOf<Any>(row.player.key, row.player.display, row.picture.id, if (row.localOnly) 2 else if (row.pending) 1 else 0))
+                db.execSQL(
+                    "INSERT OR REPLACE INTO player_pictures VALUES (?,?,?,?)",
+                    arrayOf<Any>(
+                        row.player.key,
+                        row.player.display,
+                        row.picture.id,
+                        if (row.localOnly) {
+                            2
+                        } else if (row.pending) {
+                            1
+                        } else {
+                            0
+                        }
+                    )
+                )
             }
             db.setTransactionSuccessful()
         } finally {

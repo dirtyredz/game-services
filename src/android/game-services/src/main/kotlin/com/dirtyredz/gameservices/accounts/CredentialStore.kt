@@ -5,7 +5,6 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import com.dirtyredz.gameservices.sharing.InstallationStorage
-import org.json.JSONObject
 import java.io.File
 import java.io.FileNotFoundException
 import java.security.KeyStore
@@ -13,6 +12,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import org.json.JSONObject
 
 internal interface AccountStorage : InstallationStorage {
     fun read(): Fields
@@ -27,11 +27,15 @@ internal class ProtectedFile(context: Context, private val alias: String) {
         val existing = store.getKey(alias, null)
         if (existing != null) return existing as SecretKey
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        generator.init(KeyGenParameterSpec.Builder(alias,
-            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-            .build())
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                alias,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .build()
+        )
         return generator.generateKey()
     }
 
@@ -62,7 +66,9 @@ internal class ProtectedFile(context: Context, private val alias: String) {
         check(encrypted.contentEquals(file.readFully()))
     }
 
-    private companion object { val lock = Any() }
+    private companion object {
+        val lock = Any()
+    }
 }
 
 internal class CredentialStore(context: Context, game: String) : AccountStorage {
@@ -81,8 +87,10 @@ internal class CredentialStore(context: Context, game: String) : AccountStorage 
     override fun register(value: String) = synchronized(deviceLock) {
         installation.write(value)
         legacy?.let {
-            check(it.edit().putBoolean("legacy", it.getBoolean("legacy", false))
-                .putLong("board", -1).remove("token").commit())
+            check(
+                it.edit().putBoolean("legacy", it.getBoolean("legacy", false))
+                    .putLong("board", -1).remove("token").commit()
+            )
         }
         Unit
     }
@@ -90,5 +98,7 @@ internal class CredentialStore(context: Context, game: String) : AccountStorage 
     override fun read(): Fields = sessions.read()?.let(::parse) ?: emptyMap()
     override fun write(state: Fields) = sessions.write(JSONObject(state).toString())
 
-    private companion object { val deviceLock = Any() }
+    private companion object {
+        val deviceLock = Any()
+    }
 }

@@ -5,11 +5,11 @@ import com.dirtyredz.gameservices.GameServicesConfig
 import com.dirtyredz.gameservices.sharing.DeviceAge
 import com.dirtyredz.gameservices.sharing.InstallationStorage
 import com.dirtyredz.gameservices.sharing.credential
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.IOException
 
 data class Consent(val age: DeviceAge?, val saves: Boolean, val world: Boolean = false) {
     internal fun fields(): Fields {
@@ -20,8 +20,12 @@ data class Consent(val age: DeviceAge?, val saves: Boolean, val world: Boolean =
             DeviceAge.Teen -> "13-17"
             DeviceAge.Adult -> "18+"
         }
-        return mapOf("age" to band, "policy" to 1, "saves" to enabled,
-            "world" to (enabled && age != DeviceAge.Under13 && world))
+        return mapOf(
+            "age" to band,
+            "policy" to 1,
+            "saves" to enabled,
+            "world" to (enabled && age != DeviceAge.Under13 && world)
+        )
     }
 }
 
@@ -46,20 +50,29 @@ class AccountClient internal constructor(
 ) {
     companion object {
         /** [installation] is the FamilyStorage given to SharingSession. Required for Star Sling. */
-        fun open(context: Context, config: GameServicesConfig, base: String,
-            installation: InstallationStorage? = null, consent: () -> Consent): AccountClient {
+        fun open(
+            context: Context,
+            config: GameServicesConfig,
+            base: String,
+            installation: InstallationStorage? = null,
+            consent: () -> Consent
+        ): AccountClient {
             val game = config.gameId
             require(game == "star-sling" || game == "math-hyperdrive")
             require(game != "star-sling" || installation != null)
             val storage = CredentialStore(context.applicationContext, game)
-            return AccountClient(game, storage, AccountHttp(base, game), consent,
-                installation = installation ?: storage)
+            return AccountClient(
+                game,
+                storage,
+                AccountHttp(base, game),
+                consent,
+                installation = installation ?: storage
+            )
         }
     }
 
     private val mutex = Mutex()
-    private suspend fun <T> serialized(block: () -> T): T =
-        withContext(Dispatchers.IO) { mutex.withLock { block() } }
+    private suspend fun <T> serialized(block: () -> T): T = withContext(Dispatchers.IO) { mutex.withLock { block() } }
 
     suspend fun submitConsent(): Unit = serialized {
         val policy = consent().fields()
@@ -80,7 +93,10 @@ class AccountClient internal constructor(
         val policy = consent().fields()
         val token = installation.token
         if (policy["saves"] != true || policy != state["policy"] ||
-            token == null || state["device"] != token) throw AccountUnavailable()
+            token == null || state["device"] != token
+        ) {
+            throw AccountUnavailable()
+        }
         return token
     }
 
@@ -134,8 +150,9 @@ class AccountClient internal constructor(
 
     internal inner class Operation(private var state: Fields, private var session: Fields) {
         fun requireWorld() {
-            if (game != "star-sling" || state["policy"].fields()["world"] != true)
+            if (game != "star-sling" || state["policy"].fields()["world"] != true) {
                 throw AccountUnavailable()
+            }
             eligible(state)
         }
 
@@ -168,11 +185,16 @@ class AccountClient internal constructor(
             // A consumed refresh must never be replayed after a crash or lost reply.
             storage.write(state - "session" - "attempts")
             if (session.number("refreshUntil") <= now()) throw RecoveryRequired()
-            val replacement = api.request("/v3/auth/refresh", token, null,
-                mapOf("refresh" to session.string("refresh")))
+            val replacement = api.request(
+                "/v3/auth/refresh",
+                token,
+                null,
+                mapOf("refresh" to session.string("refresh"))
+            )
             eligible(state)
-            if (replacement["account"] != account || replacement["id"] != session["id"])
+            if (replacement["account"] != account || replacement["id"] != session["id"]) {
                 throw IOException("Unexpected session")
+            }
             install(state, replacement)
             session = replacement
             state = state + ("session" to replacement)

@@ -9,7 +9,9 @@ data class Device(val id: String, val game: String, val authenticated: Long, val
 data class Devices(val current: String, val devices: List<Device>)
 
 class AccountSession internal constructor(
-    private val client: AccountClient, val account: String, private val id: String
+    private val client: AccountClient,
+    val account: String,
+    private val id: String
 ) {
     private suspend fun <T> use(block: AccountClient.Operation.() -> T) = client.useSession(id, block)
 
@@ -25,8 +27,12 @@ class AccountSession internal constructor(
         val body = player.fields(client.game, child).toMutableMap()
         if (profile != null) body["profile"] = profile
         val result = call("profiles/preview", body)
-        Preview(result["current"]?.fields()?.profile(), result.number("best").toInt(),
-            result.number("progress"), result.getValue("pictureConflict") as Boolean)
+        Preview(
+            result["current"]?.fields()?.profile(),
+            result.number("best").toInt(),
+            result.number("progress"),
+            result.getValue("pictureConflict") as Boolean
+        )
     }
 
     suspend fun attach(localId: String, player: PlayerSave) = queue(localId, player, null)
@@ -63,9 +69,12 @@ class AccountSession internal constructor(
         val profile = body["profile"]
         val ack = call(if (profile == null) "profiles/attach" else "saves", body)
         val receipt = ack.receipt()
-        if (receipt.operation != pending.operation || profile != null && profile != receipt.profile ||
+        if (receipt.operation != pending.operation || (profile != null && profile != receipt.profile) ||
             receipt.revision != (if (profile == null) 1L else body.number("revision") + 1) ||
-            receipt.saved <= 0) throw IOException("Unmatched save receipt")
+            receipt.saved <= 0
+        ) {
+            throw IOException("Unmatched save receipt")
+        }
         updateSaves(saves + (pending.localId to mapOf("receipt" to ack)))
         receipt
     }
@@ -73,8 +82,13 @@ class AccountSession internal constructor(
     suspend fun discard(pending: Pending) = use {
         val entry = saves[pending.localId].fields()
         check(entry["pending"].fields()["operation"] == pending.operation)
-        updateSaves(if ("receipt" in entry) saves + (pending.localId to (entry - "pending"))
-            else saves - pending.localId)
+        updateSaves(
+            if ("receipt" in entry) {
+                saves + (pending.localId to (entry - "pending"))
+            } else {
+                saves - pending.localId
+            }
+        )
     }
 
     suspend fun publish(profile: String) = use {
@@ -84,10 +98,18 @@ class AccountSession internal constructor(
 
     suspend fun devices(): Devices = use {
         val result = call("accounts/devices", null)
-        Devices(result.string("current"), result.rows("devices").map {
-            Device(it.string("id"), it.string("game"), it.number("authenticated"),
-                it.number("lastSeen"), it.number("signedIn") == 1L)
-        })
+        Devices(
+            result.string("current"),
+            result.rows("devices").map {
+                Device(
+                    it.string("id"),
+                    it.string("game"),
+                    it.number("authenticated"),
+                    it.number("lastSeen"),
+                    it.number("signedIn") == 1L
+                )
+            }
+        )
     }
 
     suspend fun revoke(deviceId: String) = use {
@@ -119,10 +141,16 @@ class AccountSession internal constructor(
         val body = mutableMapOf("confirm" to scope)
         if (profile != null) body["profile"] = profile
         check(call(path, body, true)["deleted"] == scope)
-        updateSaves(if (profile == null) emptyMap() else saves.filterValues {
-            val entry = it.fields()
-            entry["receipt"]?.fields()?.get("profile") != profile &&
-                entry["pending"]?.fields()?.get("profile") != profile
-        })
+        updateSaves(
+            if (profile == null) {
+                emptyMap()
+            } else {
+                saves.filterValues {
+                    val entry = it.fields()
+                    entry["receipt"]?.fields()?.get("profile") != profile &&
+                        entry["pending"]?.fields()?.get("profile") != profile
+                }
+            }
+        )
     }
 }

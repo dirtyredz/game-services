@@ -2,20 +2,27 @@ package com.dirtyredz.gameservices.sharing
 
 import com.dirtyredz.gameservices.players.PlayerName
 import com.dirtyredz.gameservices.scores.*
-import org.json.JSONObject
 import java.io.IOException
+import org.json.JSONObject
 
+@Suppress("ktlint:standard:property-naming") // public API name
 const val termsVersion = 1
 
-data class Membership(val board: Long?, val terms: Int = 0,
-    val required: Int = termsVersion, val sharingEnabled: Boolean = false,
-    val createEnabled: Boolean = false) {
+data class Membership(
+    val board: Long?,
+    val terms: Int = 0,
+    val required: Int = termsVersion,
+    val sharingEnabled: Boolean = false,
+    val createEnabled: Boolean = false
+) {
     val accepted get() = terms == termsVersion && required == termsVersion
 }
 
 enum class Reason(val label: String, val wire: String) {
-    Rude("Rude name", "rude_name"), Personal("Personal info", "personal_info"),
-    Bullying("Bullying", "bullying"), Impersonation("Impersonation", "impersonation")
+    Rude("Rude name", "rude_name"),
+    Personal("Personal info", "personal_info"),
+    Bullying("Bullying", "bullying"),
+    Impersonation("Impersonation", "impersonation")
 }
 
 class Invitation(val code: String, val expires: Long)
@@ -35,14 +42,15 @@ internal fun admit(current: () -> Membership, creating: Boolean = false, submit:
 }
 
 /** Create, invite and join answer 403 while sharing is off. That is not a revoked device. */
-internal fun <T> gated(expected: Long?, current: () -> Membership, sharingRequired: Boolean = true, post: () -> T): T = try {
-    post()
-} catch (_: DeviceRevoked) {
-    val member = current()
-    if (expected != null && member.board != expected) throw DeviceRevoked()
-    if (sharingRequired && !member.sharingEnabled) throw SharingClosed()
-    throw ScoreRejected(403)
-}
+internal fun <T> gated(expected: Long?, current: () -> Membership, sharingRequired: Boolean = true, post: () -> T): T =
+    try {
+        post()
+    } catch (_: DeviceRevoked) {
+        val member = current()
+        if (expected != null && member.board != expected) throw DeviceRevoked()
+        if (sharingRequired && !member.sharingEnabled) throw SharingClosed()
+        throw ScoreRejected(403)
+    }
 
 internal class BoardApi(private val http: WorkerTransport, private val token: String, private val expected: Long?) {
     private val path = "/v2/board"
@@ -50,8 +58,10 @@ internal class BoardApi(private val http: WorkerTransport, private val token: St
 
     private fun JSONObject.membership() = Membership(
         if (get("board") == JSONObject.NULL) null else getLong("board").also { require(it >= 0) },
-        getInt("termsVersion"), optInt("requiredTermsVersion", termsVersion),
-        optBoolean("sharingEnabled"), optBoolean("createEnabled")
+        getInt("termsVersion"),
+        optInt("requiredTermsVersion", termsVersion),
+        optBoolean("sharingEnabled"),
+        optBoolean("createEnabled")
     )
 
     fun current() = http.request(path, token).membership()
@@ -80,7 +90,11 @@ internal class BoardApi(private val http: WorkerTransport, private val token: St
     }
 
     fun accept() {
-        check(memberRequest { http.request("/v2/terms", token, "POST", terms()) }.getInt("termsVersion") == termsVersion)
+        check(
+            memberRequest {
+                http.request("/v2/terms", token, "POST", terms())
+            }.getInt("termsVersion") == termsVersion
+        )
     }
 
     fun invite(): Invitation {

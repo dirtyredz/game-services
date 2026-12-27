@@ -3,6 +3,12 @@ package com.dirtyredz.gameservices.sharing
 import com.dirtyredz.gameservices.accounts.*
 import com.dirtyredz.gameservices.players.*
 import com.dirtyredz.gameservices.scores.*
+import java.io.IOException
+import java.io.InputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.concurrent.thread
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -11,12 +17,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Test
-import java.io.IOException
-import java.io.InputStream
-import java.net.InetAddress
-import java.net.ServerSocket
-import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.concurrent.thread
 
 class SharedInstallationTest {
     private val token = "installation"
@@ -25,13 +25,19 @@ class SharedInstallationTest {
     private open class Tokens : InstallationStorage {
         @Volatile final override var token: String? = null
             private set
-        final override fun register(value: String) { token = value }
+        final override fun register(value: String) {
+            token = value
+        }
     }
 
-    private class Storage : Tokens(), FamilyStorage {
+    private class Storage :
+        Tokens(),
+        FamilyStorage {
         private var device = Installation(false, Membership(null), true, age = DeviceAge.Adult)
         override fun load(configured: Boolean) = device
-        override fun save(state: Installation) { device = state }
+        override fun save(state: Installation) {
+            device = state
+        }
         override fun deleteFamily(database: String, preferenceSuffix: String) = error("Unexpected deletion")
         override fun open(database: String): BoardData = object : BoardData {
             override fun close() = Unit
@@ -70,11 +76,19 @@ class SharedInstallationTest {
         init {
             thread(isDaemon = true) {
                 while (!socket.isClosed) {
-                    val client = try { socket.accept() } catch (_: IOException) { break }
+                    val client = try {
+                        socket.accept()
+                    } catch (_: IOException) {
+                        break
+                    }
                     client.use {
                         val (status, body) = serve(it.getInputStream())
-                        it.getOutputStream().write(("HTTP/1.1 $status OK\r\nContent-Length: ${body.length}\r\n" +
-                            "Content-Type: application/json\r\nConnection: close\r\n\r\n$body").toByteArray())
+                        it.getOutputStream().write(
+                            (
+                                "HTTP/1.1 $status OK\r\nContent-Length: ${body.length}\r\n" +
+                                    "Content-Type: application/json\r\nConnection: close\r\n\r\n$body"
+                                ).toByteArray()
+                        )
                     }
                 }
             }
@@ -101,12 +115,16 @@ class SharedInstallationTest {
                 "requiredTermsVersion":1,"sharingEnabled":true}"""
             when (path) {
                 "/v1/devices" -> 201 to """{"token":"$token"}"""
+
                 "/v2/board" -> 200 to membership
+
                 "/v2/board/check" -> 200 to """{"requiredTermsVersion":1}"""
+
                 "/v2/board/join" -> {
                     joined = true
                     200 to """{"board":1,"termsVersion":1,"requiredTermsVersion":1}"""
                 }
+
                 else -> 200 to """{"scores":[],"roster":[]}"""
             }
         }
@@ -123,21 +141,39 @@ class SharedInstallationTest {
                 override val token: String? get() = error("Account-owned bearer read")
                 override fun register(value: String) = error("Account-owned bearer written")
                 override fun read() = state
-                override fun write(state: Fields) { this.state = state }
+                override fun write(state: Fields) {
+                    this.state = state
+                }
             }
             val api = AccountApi { path, bearer, _, body ->
                 assertEquals(token, bearer)
                 when (path) {
                     "/v3/eligibility" -> requireNotNull(body)
+
                     "/v3/auth/key" -> mapOf("key" to "display", "expires" to 2000)
-                    "/v3/auth/register" -> mapOf("account" to "account", "id" to "session", "access" to "access",
-                        "refresh" to "refresh", "expires" to 2000, "refreshUntil" to 5000)
+
+                    "/v3/auth/register" -> mapOf(
+                        "account" to "account",
+                        "id" to "session",
+                        "access" to "access",
+                        "refresh" to "refresh",
+                        "expires" to 2000,
+                        "refreshUntil" to 5000
+                    )
+
                     "/v3/profiles/publish" -> mapOf("published" to true)
+
                     else -> error("Unexpected path $path")
                 }
             }
-            val accounts = AccountClient("star-sling", saved, api, { Consent(DeviceAge.Adult, true) },
-                { 1000L }, family)
+            val accounts = AccountClient(
+                "star-sling",
+                saved,
+                api,
+                { Consent(DeviceAge.Adult, true) },
+                { 1000L },
+                family
+            )
             accounts.submitConsent()
             accounts.confirmSavedKey(accounts.createKey().value).publish("one")
 
