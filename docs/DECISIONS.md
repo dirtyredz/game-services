@@ -28,4 +28,4 @@ Sequence (a) lets Star Sling release names first. Production requires a contiguo
 
 ## Cloudflare enrollment (dk-e7965b2a)
 
-Cloudflare token enrollment follows in a separate change.
+Adapted the enrollment files from the same import, checked against Star Sling `46d68c9d034c499afd2a18e1c1475b012bf6dbaf` (dk-da56e5fe). Its Gotchas records the missing OAuth create grant ([cf issue 607](https://github.com/cloudflare/cf/issues/607)). Its login plan documents selection of existing Workers. Neither that flow nor local Wrangler 4.125.0 establishes a selector for future script names. Use the account-wide Workers Scripts Edit fallback until both exist, then narrow under dk-86386f99. Account-wide D1 Edit stays in place. The command never clears the clipboard (the owner copies something else), and its Enter prompt echoes nothing, so a token pasted there stays off the screen.
