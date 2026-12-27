@@ -72,7 +72,9 @@ async function serving(target, api) {
       typeof current[0].version_id === "string",
     "Expected one version at 100%",
   );
-  const { bindings } = await api(path + "/settings");
+  // Read the served version: /settings describes the latest upload instead.
+  const { resources } = await api(path + "/versions/" + current[0].version_id);
+  const { bindings } = resources;
   const databases = bindings.filter((b) => b.type === "d1");
   requireSafe(
     databases.length === 1 &&

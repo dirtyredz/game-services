@@ -146,13 +146,16 @@ test("baseline, maintenance and rollback require the recorded version at 100%", 
           current = JSON.parse(options.body).versions[0].version_id;
           return {};
         }
+        const db = { name: "DB", id: staging.uuid, type: "d1" };
+        const vars = [
+          { name: "BOARD_SHARING", type: "plain_text", text: "on" },
+          { name: "WORLD", type: "plain_text", text: "off" },
+        ];
         return {
           deployments: [{ versions: [{ version_id: current, percentage }] }],
-          bindings: [
-            { name: "DB", id: staging.uuid, type: "d1" },
-            { name: "BOARD_SHARING", type: "plain_text", text: "on" },
-            { name: "WORLD", type: "plain_text", text: "off" },
-          ],
+          // /settings describes the latest upload, not the version served.
+          bindings: next === "hold" ? [db] : [db, ...vars],
+          resources: { bindings: current === "hold" ? [db] : [db, ...vars] },
           enabled: true,
           schedules: [{ cron: "*/5 * * * *" }],
         };
@@ -202,10 +205,12 @@ test("production versions preserves the original Family rollback pin", async () 
       }
       return {
         deployments: [{ versions: [{ version_id: current, percentage: 100 }] }],
-        bindings: [
-          { name: "DB", type: "d1", id: live.uuid },
-          { name: "BOARD_SHARING", type: "plain_text", text: "family" },
-        ],
+        resources: {
+          bindings: [
+            { name: "DB", type: "d1", id: live.uuid },
+            { name: "BOARD_SHARING", type: "plain_text", text: "family" },
+          ],
+        },
       };
     };
     await versions(live, api, file);
@@ -231,7 +236,9 @@ test("a probe waits out the previous version still serving at the edge", async (
             deployments: [
               { versions: [{ version_id: "hold", percentage: 100 }] },
             ],
-            bindings: [{ name: "DB", type: "d1", id: staging.uuid }],
+            resources: {
+              bindings: [{ name: "DB", type: "d1", id: staging.uuid }],
+            },
           };
   await maintain(staging, api, async () => ({ status: answers.shift() }));
   assert.equal(answers.length, 0);
