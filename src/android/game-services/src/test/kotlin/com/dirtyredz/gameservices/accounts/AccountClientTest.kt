@@ -32,6 +32,13 @@ class AccountClientTest {
     private var wrongReceipt = false
     private val paths = mutableListOf<String>()
     private val bodies = mutableListOf<Fields?>()
+    private val inventory = mapOf(
+        "reachedLevel" to 7,
+        "ownedIds" to listOf("unknown.v2", "sky"),
+        "background" to "sky",
+        "launcher" to "wood",
+        "balloons" to "red"
+    )
     private val profile = mapOf(
         "id" to "one",
         "picture" to 1,
@@ -84,11 +91,11 @@ class AccountClientTest {
                 when (path) {
                     "/v3/profiles" -> {
                         assertNull(body)
-                        mapOf("profiles" to listOf(profile, profile + ("id" to "two")))
+                        mapOf("profiles" to listOf(profile + inventory, profile + ("id" to "two")))
                     }
 
                     "/v3/profiles/preview" -> mapOf(
-                        "current" to profile,
+                        "current" to profile + inventory,
                         "best" to 12,
                         "progress" to 1,
                         "pictureConflict" to true
@@ -162,7 +169,7 @@ class AccountClientTest {
         refused<AccountUnavailable> { child.sync(queued) }
         refused<AccountUnavailable> { child.publish("one") }
         child.discard(queued)
-        child.sync(child.attach("slot", PlayerSave(20000, name = "Sentinel")))
+        child.sync(child.attach("slot", PlayerSave(20000, name = "Sentinel", ownedIds = listOf("sky"))))
         assertFalse(bodies.any { it?.containsKey("name") == true })
         assertEquals(9999, bodies.last()?.get("best"))
         consent = consent.copy(saves = false)
@@ -225,6 +232,33 @@ class AccountClientTest {
         assertEquals(receipt, reopened.status().single().receipt)
         rejection = null
         assertEquals(2L, reopened.sync(change).revision)
+    }
+
+    @Test fun restoreAndQueueEquipmentWithoutANewBest() = runBlocking {
+        val session = start()
+        val oversized = PlayerSave(12, ownedIds = List(150) { "x".repeat(64) })
+        refused<IllegalArgumentException> { session.attach("slot", oversized) }
+        assertTrue(session.status().isEmpty())
+        val (one, two) = session.restore()
+        assertEquals(7, one.reachedLevel)
+        assertEquals(listOf("unknown.v2", "sky"), one.ownedIds)
+        assertEquals("sky", one.background)
+        assertEquals("wood", one.launcher)
+        assertEquals("red", one.balloons)
+        assertTrue(two.ownedIds.isEmpty())
+        assertNull(two.balloons)
+        val ids = mutableListOf("blue")
+        val edit = PlayerSave(one.best, reachedLevel = 8, ownedIds = ids, balloons = "blue")
+        assertEquals(one.ownedIds, session.preview(edit, one.id).current?.ownedIds)
+        session.save("slot", edit, one)
+        ids.clear()
+        val reopened = requireNotNull(client().current())
+        reopened.sync(requireNotNull(reopened.status().single().pending))
+        val body = requireNotNull(bodies.last())
+        assertEquals(8, body["reachedLevel"])
+        assertEquals(listOf("blue"), body["ownedIds"])
+        assertEquals("blue", body["balloons"])
+        assertFalse("name" in body || "background" in body || "launcher" in body)
     }
 
     @Test fun switchAndScopedErasure() = runBlocking {

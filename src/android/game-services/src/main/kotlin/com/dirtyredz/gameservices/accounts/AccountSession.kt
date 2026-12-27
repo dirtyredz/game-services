@@ -50,6 +50,7 @@ class AccountSession internal constructor(
             body["revision"] = current.revision
         }
         body["operation"] = UUID.randomUUID().toString()
+        body.requestBytes()
         updateSaves(saves + (localId to (old + ("pending" to body))))
         body.pending(localId)
     }

@@ -42,6 +42,12 @@ internal fun parse(text: String): Fields = try {
     throw IOException("Invalid account response")
 }
 
+internal fun Fields.requestBytes(): ByteArray {
+    val bytes = JSONObject(this).toString().encodeToByteArray()
+    require(bytes.size <= 8192)
+    return bytes
+}
+
 internal class AccountHttp(base: String, private val game: String) : AccountApi {
     private val origin = URI(base.trimEnd('/')).also {
         require(
@@ -63,8 +69,7 @@ internal class AccountHttp(base: String, private val game: String) : AccountApi 
                 if (token != null) setRequestProperty("Authorization", "Bearer $token")
                 if (access != null) setRequestProperty("X-Access-Token", access)
                 if (body != null) {
-                    val bytes = JSONObject(body).toString().encodeToByteArray()
-                    require(bytes.size <= 8192)
+                    val bytes = body.requestBytes()
                     setRequestProperty("Content-Type", "application/json")
                     doOutput = true
                     setFixedLengthStreamingMode(bytes.size)
