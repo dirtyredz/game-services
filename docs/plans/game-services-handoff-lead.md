@@ -33,6 +33,7 @@ You are the project lead for game-services. Report to Skippy (`report_to_skippy`
 
 - Fixed in `87f5e35`: token read from the clipboard, account ID defaulted, `--prompt` fallback, errors say why. Gate 94/94 on that branch, dry run OK.
 - Owner step sent to Skippy to repost (paste the command without Enter, copy or Roll the token, press Enter): `node C:\Users\dirty\projects\.worktrees\game-services\token-enroll\scripts\cloudflare\login.mjs --live`
+- Owner's third try (6:00 PM): the clipboard held the account ID (32 characters ending `00cc`), so nothing was stored. Skippy was told to have the owner Roll the token and copy the new value. A guard that names "that is the account ID" would be a small follow-up (not started).
 - **Keep the `token-enroll` worktree until the owner has run it.** Vault item: Agents / "Game Services Cloudflare". `onepassword-vault` tools are now loaded in the lead's conversation.
 - `dk-86386f99`: narrow the token's Workers Scripts Edit to the two game-services Workers after the first deploy.
 
