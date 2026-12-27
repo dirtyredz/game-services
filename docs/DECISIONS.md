@@ -3,6 +3,7 @@
 - 2026-12-26: Shared services live in their own repo, not inside one game, because Star Sling, Math
   Hyperdrive and later games use them (dk-abdc877c).
 - 2026-12-26: Lint and format mirror the sibling repos (oxlint, Prettier, knip).
+- 2026-12-27: Android `fastCheck` runs ktlint and treats Kotlin warnings as errors (dk-105257f5). See `CLAUDE.md`.
 
 The chosen scope in `plans/game-services.md` takes precedence over the draft.
 

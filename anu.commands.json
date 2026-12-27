@@ -9,7 +9,7 @@
       "commands": {
         "fastCheck": {
           "tasks": ["fastCheck"],
-          "description": "Run library JVM tests and assemble the debug AAR",
+          "description": "Run Kotlin lint and library JVM tests and assemble the debug AAR",
           "timeoutSeconds": 1800
         }
       },

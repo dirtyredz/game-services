@@ -37,7 +37,7 @@ docs/
   SQLite upgrades, standings, visibility and sync. `accounts/` owns the v3 client,
   Keystore storage, player saves and device actions. `world/` owns alias choice,
   enrollment, ranked turns, standings and reporting. See `docs/ADOPTION.md`.
-- `anu.commands.json` defines the Android fast gate.
+- `anu.commands.json` runs the Android fast gate, defined in `src/android/build.gradle.kts`; lint rules are in `.editorconfig`.
 - `db/migrations/` holds the ordered D1 SQL chain. `wrangler.toml` binds a local database, with an `env.staging` block for staging.
 - `scripts/cloudflare/` holds the guarded runner. `run.mjs` selects transport and credentials, `targets.mjs` pins resources and snapshots commits, `deploy.mjs` owns activation and rollback, `wrangler.mjs` launches Wrangler, and `data.mjs` shares ledger and inventory checks with offline `rehearse.mjs`. Owner enrollment uses `login.mjs`,
   read-only checks in `token.mjs` and the isolated 1Password SDK in `enrollment/`. `tests/cloudflare/`
