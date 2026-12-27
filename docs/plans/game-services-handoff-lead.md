@@ -20,7 +20,8 @@ You are the project lead for game-services. Report to Skippy (`report_to_skippy`
 ## Staging
 
 - D1 `game-services-staging`, `bb9717e2-ac5e-4953-ba15-1fa996a92941`, all ten migrations applied (0007 last).
-- Worker `game-services-staging` (`https://game-services-staging.dirtyredz60.workers.dev`), S1 code (`3cf2348`), version `935d01bd-fb2f-4b51-a495-bece6e2fbe47`, `BOARD_SHARING=on`, `WORLD=off`, synthetic data only.
+- Worker `game-services-staging` (`https://game-services-staging.dirtyredz60.workers.dev`), version `5d1f4a91-6b53-437c-a7d6-a69526496556` from `a30a349` (same Worker code as production), `BOARD_SHARING=family`, `WORLD=off`, synthetic data only.
+- Synthetic Family board 4 is seeded for Star Sling's validator (family mode refuses board creation). `node .tmp/staging-validator/board.mjs code` mints a join code (one device, 15 minutes, max 3 a minute); the helper and its staging-only member token are gitignored, on Valhalla.
 - The lead runs staging deploys itself: `run_with_secrets`, `GAME_SERVICES_CF_TOKEN` = `op://Agents/Game Services Cloudflare/credential` for `run.mjs staging ...`.
 - `onepassword-vault` is not in a new lead conversation by default: ask Skippy to add it.
 
