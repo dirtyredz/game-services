@@ -1,102 +1,221 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parse, run } from "../../scripts/cloudflare/run.mjs";
-import { migrate } from "../../scripts/cloudflare/data.mjs";
-import { rollback } from "../../scripts/cloudflare/deploy.mjs";
-import { live, root } from "../../scripts/cloudflare/targets.mjs";
-import { readdirSync, readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import {
+  migrate,
+  migrations,
+  pending,
+} from "../../scripts/cloudflare/data.mjs";
+import {
+  root,
+  staging,
+  live,
+  workspace,
+  commit,
+} from "../../scripts/cloudflare/targets.mjs";
 import { rehearse } from "../../scripts/cloudflare/rehearse.mjs";
+import { run } from "../../scripts/cloudflare/run.mjs";
+import {
+  deploy,
+  rollback,
+  maintain,
+  versions,
+} from "../../scripts/cloudflare/deploy.mjs";
 import { join } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
 
-const version = "5843e909-8443-4137-9477-d5e281025870";
+const files = migrations(root),
+  names = Object.keys(files).sort();
+const rows = (list) => list.map((name) => ({ name }));
+const apply = (name) =>
+  String(files[name]) +
+  "\nINSERT INTO d1_migrations(name) VALUES ('" +
+  name +
+  "');\n";
+const fixture = (list) =>
+  "CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY,name TEXT);" +
+  list.map(apply).join("") +
+  "INSERT INTO devices(token_hash,last_seen) VALUES('fixture',1); INSERT INTO shot_scores VALUES('fox','Fox',9); INSERT INTO player_pictures VALUES(0,'fox',1,15);";
+const released = names.slice(0, 8);
+const old = "5843e909-8443-4137-9477-d5e281025870";
 
-test("live 0006 needs the explicit release option", () => {
-  const applied = readdirSync(join(root, "db/migrations"))
-    .sort()
-    .filter((name) => name < "0006_")
-    .map((name) => ({ name }));
-  const query = (sql) =>
-    sql.includes("sqlite_master") ? [{ name: "d1_migrations" }] : applied;
-  let runs = 0;
-  const apply = () => runs++;
-  assert.throws(() => migrate(root, false, query, apply), /0006 held/);
-  assert.equal(runs, 0);
-  migrate(
-    root,
-    false,
-    query,
-    apply,
-    parse(["migrate", "--release-0006"]).release0006,
-  );
-  assert.equal(runs, 1);
-  assert.ok(!parse(["migrate"]).release0006);
-  for (const bad of [
-    "staging migrate --release-0006",
-    "deploy --release-0006",
-    "deploy --sharing off --release-0006",
-    "migrate --release-0006 x",
-    "migrate --release-0006 --release-0006",
-    "rollback",
-    "rollback latest",
-    "versions x",
-  ])
-    assert.throws(() => parse(bad.split(" ")), bad);
-});
-
-test("rollback and release-0006 preview offline", async () => {
+test("B commands and staging rehearsal preview without credentials", async () => {
   for (const input of [
-    "migrate --release-0006",
-    "rollback " + version,
     "versions",
-  ])
-    assert.match(await run(input.split(" ")), /^Dry run:/);
-});
-
-test("a bare restore is refused for both targets before any remote call", async () => {
-  for (const input of [
-    "restore --bookmark 0123-abcdef --live",
-    "staging restore --bookmark 0123-abcdef --live",
-  ])
-    await assert.rejects(
-      run(input.split(" "), {
-        token: "fake",
-        launch: () => assert.fail("launch"),
-        request: () => assert.fail("request"),
-      }),
-      /Unknown operation/,
+    "inventory",
+    "bookmark",
+    "migrate",
+    "deploy --sharing family",
+    "maintenance",
+    "rollback " + old,
+    "staging deploy --ref 3214937 --sharing on",
+    "staging migrate --ref " + commit(),
+    "staging versions",
+    "staging inventory",
+    "staging maintenance",
+    "staging rollback " + old,
+  ]) {
+    const preview = await run(input.split(" "), { env: {} });
+    assert.ok(
+      preview.startsWith(
+        "Dry run: " + (input.startsWith("staging") ? staging : live).name,
+      ),
     );
+  }
 });
 
-test("live Worker rollback is refused over migrated data", async () => {
-  const sent = [];
-  const api = async (path, options) => sent.push([path, options.body]);
-  await assert.rejects(
-    rollback(live, version, ["board_members"], api),
-    /Restore D1/,
+test("only staging can fill the roster gap after accounts and World", () => {
+  const stage = names.filter((n) => n !== names[7]);
+  assert.deepEqual(pending(files, rows(released), false), names.slice(8));
+  for (const list of [stage, names.slice(0, 7), [...stage, names[7]]])
+    assert.throws(() => pending(files, rows(list), false));
+  assert.throws(
+    () => pending({ ...files, [names[7]]: "edited" }, rows(stage), true),
+    /pin/,
   );
-  assert.equal(sent.length, 0);
-  await rollback(live, version, ["shot_scores"], api);
-  assert.equal(sent[0][0], "/workers/scripts/game-services-local/deployments");
-  assert.deepEqual(JSON.parse(sent[0][1]).versions, [
-    { version_id: version, percentage: 100 },
-  ]);
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(fixture(stage));
+    const query = (sql) => db.prepare(sql).all();
+    assert.throws(
+      () => migrate(root, true, query, () => {}),
+      /Incomplete migration/,
+    );
+    migrate(root, true, query, () => db.exec(apply(names[7])));
+    migrate(root, true, query, () => assert.fail("replay"));
+    assert.deepEqual(
+      query("SELECT name FROM d1_migrations ORDER BY id").map((r) => r.name),
+      [...stage, names[7]],
+    );
+  } finally {
+    db.close();
+  }
 });
 
-test("offline rehearsal keeps the inventory and seeds unrevoked devices", () => {
-  const dir = join(root, "db/migrations");
-  const exported =
-    readdirSync(dir)
-      .sort()
-      .filter((name) => name < "0006_")
-      .map((name) => readFileSync(join(dir, name), "utf8"))
-      .join("\n") +
-    "INSERT INTO shot_scores VALUES('ava','Ava',9);" +
-    "INSERT INTO devices(token_hash,last_seen,revoked) VALUES('a',1,0),('b',1,1);";
-  const [before, after] = rehearse(exported).split("After 0006");
-  assert.match(before, /shot_scores: 1 rows/);
-  assert.equal(
-    before.match(/shot_scores:.*/)[0],
-    after.match(/shot_scores:.*/)[0],
+test("rehearsal checks protected rows, schema and dormant tables across exports", () => {
+  const before =
+    fixture(released) + "INSERT INTO family_names VALUES(0,'pip','Pip');";
+  const after = before + names.slice(8).map(apply).join("");
+  assert.match(rehearse(before), /Pending: 0008_accounts.sql, 0009_world.sql/);
+  assert.match(rehearse(after), /Pending: none/);
+  assert.match(
+    rehearse(before, after + "UPDATE devices SET last_seen=2;"),
+    /Inventory unchanged/,
   );
-  assert.match(after, /Seeded members 1/);
+  for (const sql of [
+    "UPDATE player_pictures SET picture_id=2",
+    "DELETE FROM family_names",
+    "UPDATE devices SET revoked=1",
+    "UPDATE shot_scores SET score=8",
+    "UPDATE boards SET owner_device=1",
+    "INSERT INTO board_members VALUES(1,0,1)",
+  ])
+    assert.throws(() => rehearse(before, after + sql), /differ/);
+  assert.throws(
+    () =>
+      rehearse(
+        before,
+        after + "INSERT INTO account_checks VALUES('fixture',1)",
+      ),
+    /Unexpected account/,
+  );
+  assert.throws(() => rehearse(before, before), /pending/);
+  assert.throws(
+    () => rehearse(before + "DROP TABLE family_names;"),
+    /mismatch/,
+  );
+});
+
+test("baseline, maintenance and rollback require the recorded version at 100%", async () => {
+  await workspace(
+    { target: staging, verb: "deploy", ref: "3214937", sharing: "on" },
+    async (work) => {
+      const file = join(work.dir, "baseline");
+      let current = "initial",
+        next = old,
+        percentage = 100;
+      const api = async (path, options) => {
+        if (path.endsWith("/versions")) {
+          const metadata = JSON.parse(options.body.get("metadata"));
+          assert.ok(!metadata.bindings.some((b) => b.name === "TEST_ACCOUNTS"));
+          if (next === "hold")
+            assert.match(await options.body.get("index.js").text(), /503/);
+          return { id: next };
+        }
+        if (options) {
+          current = JSON.parse(options.body).versions[0].version_id;
+          return {};
+        }
+        return {
+          deployments: [{ versions: [{ version_id: current, percentage }] }],
+          bindings: [
+            { name: "DB", id: staging.uuid, type: "d1" },
+            { name: "BOARD_SHARING", type: "plain_text", text: "on" },
+            { name: "WORLD", type: "plain_text", text: "off" },
+          ],
+          enabled: true,
+          schedules: [{ cron: "*/5 * * * *" }],
+        };
+      };
+      const request = async (url) => ({
+        status:
+          current === "hold" ? 503 : url.endsWith("/v2/scores") ? 401 : 404,
+      });
+      await deploy(
+        { target: staging, sharing: "on" },
+        work,
+        () => {
+          mkdirSync(join(work.dir, "bundle"));
+          writeFileSync(join(work.dir, "bundle/index.js"), "bundle");
+        },
+        api,
+        request,
+        file,
+      );
+      assert.match(
+        await versions(staging, api),
+        new RegExp(staging.uuid + " BOARD_SHARING=on"),
+      );
+      next = "hold";
+      await maintain(staging, api, request);
+      await assert.rejects(
+        rollback(staging, "other", api, request, file),
+        /recorded/,
+      );
+      assert.equal(current, "hold");
+      await rollback(staging, old, api, request, file);
+      assert.equal(current, old);
+      percentage = 50;
+      await assert.rejects(maintain(staging, api, request), /100%/);
+    },
+  );
+});
+
+test("production versions preserves the original Family rollback pin", async () => {
+  await workspace({ target: live, verb: "versions" }, async ({ dir }) => {
+    const file = join(dir, "baseline");
+    let current = old;
+    const api = async (path, options) => {
+      if (options) {
+        current = JSON.parse(options.body).versions[0].version_id;
+        return {};
+      }
+      return {
+        deployments: [{ versions: [{ version_id: current, percentage: 100 }] }],
+        bindings: [
+          { name: "DB", type: "d1", id: live.uuid },
+          { name: "BOARD_SHARING", type: "plain_text", text: "family" },
+        ],
+      };
+    };
+    await versions(live, api, file);
+    current = "different";
+    await versions(live, api, file);
+    await assert.rejects(
+      rollback(live, current, api, () => assert.fail(), file),
+      /recorded/,
+    );
+    await rollback(live, old, api, async () => ({ status: 401 }), file);
+    assert.equal(current, old);
+  });
 });

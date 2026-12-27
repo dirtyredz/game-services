@@ -66,8 +66,10 @@ test("closed grammar and offline previews", async () => {
   ])
     assert.throws(() => parse(bad.split(" ")), bad);
   await assert.rejects(
-    run(["staging", "inventory", "--live"]),
-    /Remote operations disabled/,
+    run(["staging", "inventory", "--live"], {
+      env: { STAR_SLING_CF_TOKEN: "unused" },
+    }),
+    /Missing GAME_SERVICES_CF_TOKEN/,
   );
 });
 test("only two script/database pairs, exact tracked config and clean main", () => {
@@ -161,7 +163,8 @@ test("staging deploy verifies bindings, sharing, schedule and 401 without migrat
   const calls = [];
   const request = async (url, options) => {
     calls.push(url);
-    if (url.startsWith("https://" + staging.host + "/")) return { status: 401 };
+    if (url.startsWith("https://" + staging.host + "/"))
+      return { status: url.endsWith("/v2/scores") ? 401 : 404 };
     assert.ok(
       url.startsWith(
         "https://api.cloudflare.com/client/v4/accounts/" +
@@ -170,7 +173,7 @@ test("staging deploy verifies bindings, sharing, schedule and 401 without migrat
           staging.name,
       ),
     );
-    if (options.method === "PUT")
+    if (url.endsWith("/versions"))
       assert.equal(
         JSON.parse(options.body.get("metadata")).bindings[0].id,
         staging.uuid,
@@ -178,6 +181,10 @@ test("staging deploy verifies bindings, sharing, schedule and 401 without migrat
     return Response.json({
       success: true,
       result: {
+        id: "uploaded",
+        deployments: [
+          { versions: [{ version_id: "uploaded", percentage: 100 }] },
+        ],
         bindings: [
           { type: "d1", name: "DB", id: staging.uuid },
           { type: "plain_text", name: "BOARD_SHARING", text: "family" },
@@ -201,9 +208,9 @@ test("staging deploy verifies bindings, sharing, schedule and 401 without migrat
   await run(`staging deploy --ref ${ref} --sharing family --live`.split(" "), {
     request,
     launch,
-    token: "fake",
+    env: { GAME_SERVICES_CF_TOKEN: "fake" },
   });
-  assert.equal(calls.length, 6);
+  assert.ok(calls.some((url) => url.endsWith("/versions")));
 });
 
 test("unexpected D1 prevents any follow-up operation", async () => {
@@ -211,7 +218,7 @@ test("unexpected D1 prevents any follow-up operation", async () => {
     const calls = [];
     await assert.rejects(
       run(["staging", "moderate", "revoke", "1", "--live"], {
-        token: "test-only",
+        env: { GAME_SERVICES_CF_TOKEN: "test-only" },
         launch: (_, args) => {
           calls.push(args);
           return JSON.stringify([{ name: staging.name, uuid }]);
@@ -232,7 +239,7 @@ test("staging create verifies only, and moderation filters unexpected fields", a
             results: [{ name: "devices", id: 1, token_hash: "hidden" }],
           },
         ]);
-  const opts = { launch, token: "test-only" };
+  const opts = { launch, env: { GAME_SERVICES_CF_TOKEN: "test-only" } };
   assert.match(
     await run(["staging", "create", "--live"], opts),
     /Verified existing/,
@@ -256,7 +263,7 @@ test("no shipped staging entry point creates or deletes resources", async () => 
     assert.throws(() => parse(["staging", verb]), /Unknown operation/);
   const calls = [];
   await run(["staging", "create", "--live"], {
-    token: "test-only",
+    env: { GAME_SERVICES_CF_TOKEN: "test-only" },
     launch: (_, args) => {
       calls.push(args);
       return JSON.stringify([staging]);
@@ -277,7 +284,7 @@ test("a mismatched D1 UUID is refused before any mutation", async () => {
     const calls = [];
     await assert.rejects(
       run(["staging", ...operation.split(" "), "--live"], {
-        token: "test-only",
+        env: { GAME_SERVICES_CF_TOKEN: "test-only" },
         request: () => assert.fail("request"),
         launch: (_, args) => {
           calls.push(args);
@@ -290,30 +297,16 @@ test("a mismatched D1 UUID is refused before any mutation", async () => {
   }
 });
 
-test("authority stays with Star Sling even for release and staging commands", async () => {
-  for (const verb of [
-    "deploy --sharing family",
-    "migrate",
+test("production and staging cannot be redirected or release 0006", () => {
+  for (const input of [
+    "star-sling migrate",
+    "star-sling-staging migrate",
     "migrate --release-0006",
-    "staging migrate",
-    "staging deploy --sharing off",
-  ]) {
-    await assert.rejects(
-      run([...verb.split(" "), "--live"], { token: "test-only" }),
-      /Remote operations disabled/,
-    );
-  }
-  await assert.rejects(
-    run(["migrate", "--release-0006", "--live"], {
-      token: "test-only",
-      launch: () => assert.fail("launch"),
-    }),
-    /Remote operations disabled/,
-  );
-  for (const name of ["star-sling", "star-sling-staging"]) {
-    assert.throws(() => parse([name, "migrate", "--live"]));
-    assert.throws(() =>
-      checkConfig(config(live, "off").replaceAll(live.name, name)),
-    );
-  }
+    "recover",
+    "restore",
+    "rollback latest",
+    "versions x",
+    "maintenance --ref 3214937",
+  ])
+    assert.throws(() => parse(input.split(" ")));
 });

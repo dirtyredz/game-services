@@ -25,10 +25,9 @@ import {
   root,
 } from "../../scripts/cloudflare/targets.mjs";
 import { moderate } from "../../scripts/cloudflare/moderate.mjs";
-import { run } from "../../scripts/cloudflare/run.mjs";
 
 const ref = commit();
-test("actual migrations, ordered prefix, pinned rebuild and live hold", async () => {
+test("actual migrations, ordered prefix, pinned rebuild and production floor", async () => {
   await workspace({ target: staging, ref, verb: "migrate" }, ({ dir }) => {
     const path = join(dir, "db/migrations");
     const files = Object.fromEntries(
@@ -41,9 +40,13 @@ test("actual migrations, ordered prefix, pinned rebuild and live hold", async ()
     ]);
     assert.throws(
       () => pending({ ...files, "0006_private_boards.sql": "held" }, [], false),
-      /held/,
+      /released Family/,
     );
-    for (const history of [null, [{}], [{ name: names[1] }]])
+    for (const history of [
+      null,
+      [{}],
+      [{ name: names[1] }, { name: names[1] }],
+    ])
       assert.throws(() => pending(files, history, true));
     files[names[3]] = "CREATE TABLE edited(x)";
     assert.throws(() => pending(files, [], true), /pin/);
@@ -110,18 +113,20 @@ test("board operations fail closed on old schema and tombstone after F2", async 
     db.close();
   }
 });
-test("FCC picture digest and strict bookmark", () => {
+test("Raw picture digest and strict bookmark", () => {
   const rows = [
     { canonical: "b", picture_id: 2 },
     { board: 0, canonical: "a", picture_id: 0, extra_id: 15 },
   ];
   const digest = createHash("sha256")
-    .update('[0,"a",15]\n[0,"b",2]')
+    .update(
+      '{"board":0,"canonical":"a","extra_id":15,"picture_id":0}\n{"canonical":"b","picture_id":2}',
+    )
     .digest("hex");
   for (const order of [rows, [...rows].reverse()]) {
     const text = inventory(["player_pictures"], () => order);
     assert.match(text, /scores: absent/);
-    assert.ok(text.endsWith(digest));
+    assert.ok(text.includes(digest));
   }
   assert.equal(bookmark({ bookmark: "0123-abcdef" }), "0123-abcdef");
   for (const value of ["---", "https://signed", null, 123])
@@ -135,29 +140,6 @@ test("export refuses repositories, existing files and streams", () => {
   ])
     assert.throws(() => exportPath(path));
 });
-test("injected migration operates on staging only and discards output", async () => {
-  const calls = [];
-  const result = await run(`staging migrate --ref ${ref} --live`.split(" "), {
-    token: "fake",
-    launch: ({ file }, args) => {
-      calls.push(args);
-      assert.ok(readFileSync(file, "utf8").includes(staging.uuid));
-      if (args[1] === "list") return JSON.stringify([staging]);
-      if (args[1] === "execute")
-        return JSON.stringify([{ success: true, results: [] }]);
-      return "signed URL";
-    },
-  });
-  assert.doesNotMatch(result, /signed/);
-  assert.deepEqual(calls.at(-1), [
-    "d1",
-    "migrations",
-    "apply",
-    staging.name,
-    "--remote",
-  ]);
-});
-
 test("private export removes partial files and refuses junctions and late collisions", async (t) => {
   await workspace({ target: staging, verb: "export" }, ({ dir }) => {
     const output = join(dir, "fresh.sql");

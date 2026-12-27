@@ -9,8 +9,13 @@ import {
 import { dirname, join, resolve } from "node:path";
 
 export const root = resolve(import.meta.dirname, "../..");
-export const account = "unassigned";
+export const account = "56ef4f4b38de350ea7be124222d200cc";
 export const live = Object.freeze({
+  name: "star-sling",
+  uuid: "042df20f-2b0c-4933-87b4-bfa70fa54495",
+  host: "starsling.dirtyredz.com",
+});
+const local = Object.freeze({
   name: "game-services-local",
   uuid: "00000000-0000-0000-0000-000000000000",
   host: "local.invalid",
@@ -18,7 +23,7 @@ export const live = Object.freeze({
 export const staging = Object.freeze({
   name: "game-services-staging",
   uuid: "bb9717e2-ac5e-4953-ba15-1fa996a92941",
-  host: "staging.invalid",
+  host: "game-services-staging.dirtyredz60.workers.dev",
 });
 // Worker settings shared by the generated config, the upload and its checks.
 export const settings = Object.freeze({
@@ -52,6 +57,9 @@ export function config(target, sharing) {
       ["off", "family", "on"].includes(sharing),
       "Expected --sharing off|family|on",
     );
+  return render(target, sharing);
+}
+function render(target, sharing) {
   return `name = "${target.name}"
 main = "src/worker/index.ts"
 compatibility_date = "${settings.compatibilityDate}"
@@ -91,7 +99,7 @@ export function checkConfig(
 ) {
   requireSafe(
     value.replaceAll("\r\n", "\n") ===
-      config(live, "off") + stagingEnvironment(),
+      render(local, "off") + stagingEnvironment(),
     "Unexpected wrangler.toml",
   );
 }
@@ -143,7 +151,7 @@ export async function workspace(plan, fn) {
   try {
     const file = join(dir, "wrangler.toml");
     writeFileSync(file, config(plan.target, plan.sharing));
-    if (["deploy", "migrate"].includes(plan.verb) || plan.recovery?.to) {
+    if (["deploy", "migrate"].includes(plan.verb)) {
       const entries = git(
         "ls-tree",
         "-r",

@@ -17,8 +17,7 @@ import {
   migrate,
   tableNames,
 } from "./data.mjs";
-import { deploy, rollback, versions } from "./deploy.mjs";
-import { recover } from "./recover.mjs";
+import { deploy, rollback, versions, maintain, wrangler } from "./deploy.mjs";
 
 export function parse(argv) {
   const args = [...argv];
@@ -36,20 +35,6 @@ export function parse(argv) {
     plan.output = exportPath(args[1]);
     return plan;
   }
-  if (verb === "recover") {
-    const [key, value] = args;
-    if (key === "--reapply" && args.length === 2) {
-      plan.recovery = { from: value };
-      return plan;
-    }
-    if (key === "--bookmark" && args.length === 4 && args[2] === "--capture") {
-      const to = bookmark({ bookmark: value });
-      plan.recovery = { to, capture: exportPath(args[3]) };
-      // The Worker that recover puts up before restoring.
-      plan.sharing = "off";
-      return plan;
-    }
-  }
   if (verb === "rollback" && args.length === 1) {
     requireSafe(
       /^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/.test(args[0]),
@@ -57,10 +42,6 @@ export function parse(argv) {
     );
     plan.version = args[0];
     return plan;
-  }
-  // The one deliberate lift of the live 0006 hold, for the family cutover.
-  if (verb === "migrate" && target === live && args[0] === "--release-0006") {
-    plan.release0006 = !!args.shift();
   }
   if (verb === "deploy" || verb === "migrate") {
     while (args.length >= 2) {
@@ -88,7 +69,7 @@ export function parse(argv) {
     );
   } else
     requireSafe(
-      ["inventory", "bookmark", "versions"].includes(verb) ||
+      ["inventory", "bookmark", "versions", "maintenance"].includes(verb) ||
         (verb === "create" && target === staging),
       "Unknown operation",
     );
@@ -96,30 +77,28 @@ export function parse(argv) {
   return plan;
 }
 
-export async function run(argv, { token, request, launch } = {}) {
+export async function run(
+  argv,
+  { env = process.env, request = fetch, launch = wrangler } = {},
+) {
   const plan = parse(argv);
   const { target, verb, sharing, execute } = plan;
-  requireSafe(
-    !execute || (target === staging && typeof launch === "function"),
-    "Remote operations disabled before authority transfer",
-  );
+  const key =
+    target === staging ? "GAME_SERVICES_CF_TOKEN" : "STAR_SLING_CF_TOKEN";
   return workspace(plan, async (work) => {
     const label = [
       target.name,
       verb,
       plan.args?.[0],
-      plan.version ?? plan.recovery?.to,
-      plan.release0006 && "release-0006",
+      plan.version,
       sharing,
       work.sha,
     ]
       .filter(Boolean)
       .join(" ");
     if (!execute) return "Dry run: " + label;
-    requireSafe(
-      typeof token === "string" && !!token.trim(),
-      "Missing GAME_SERVICES_CF_TOKEN",
-    );
+    const token = env[key];
+    requireSafe(typeof token === "string" && !!token.trim(), "Missing " + key);
     const api = async (path, options) => {
       const res = await request(
         "https://api.cloudflare.com/client/v4/accounts/" + account + path,
@@ -166,35 +145,12 @@ export async function run(argv, { token, request, launch } = {}) {
     if (verb === "deploy") await upload();
     if (verb === "moderate") return runModeration(plan.args, rows);
     if (verb === "inventory") return inventory(tableNames(rows), rows);
-    // Overwrites the whole database. Returns the bookmark that undoes it.
-    const restore = (to) =>
-      bookmark({
-        bookmark: json([
-          "time-travel",
-          "restore",
-          target.name,
-          "--bookmark=" + to,
-        ]).previous_bookmark,
-      });
-    if (verb === "recover")
-      return (
-        label + " OK. " + (await recover(plan.recovery, rows, restore, upload))
-      );
+    if (verb === "maintenance") await maintain(target, api, request);
     if (verb === "versions") return versions(target, api);
-    if (verb === "rollback")
-      await rollback(
-        target,
-        plan.version,
-        target === live ? tableNames(rows) : [],
-        api,
-      );
+    if (verb === "rollback") await rollback(target, plan.version, api, request);
     if (verb === "migrate")
-      migrate(
-        work.dir,
-        target === staging,
-        rows,
-        () => remote(["d1", "migrations", "apply", target.name, "--remote"]),
-        plan.release0006,
+      migrate(work.dir, target === staging, rows, () =>
+        remote(["d1", "migrations", "apply", target.name, "--remote"]),
       );
     return label + " OK";
   });

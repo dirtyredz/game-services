@@ -1,33 +1,72 @@
-// Offline: applies 0006 to an in-memory copy of a private export. Nothing remote.
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { inventory, pinned, tableNames } from "./data.mjs";
-import { moderate } from "./moderate.mjs";
-import { requireSafe, root } from "./targets.mjs";
+import { snapshot, migrations, remaining, tableNames } from "./data.mjs";
+import { requireSafe, root, Refusal } from "./targets.mjs";
 
-export function rehearse(exported) {
+function simulate(exported, apply) {
   const db = new DatabaseSync(":memory:");
   try {
+    db.exec("PRAGMA foreign_keys=OFF");
     db.exec(exported);
     const query = (sql) => db.prepare(sql).all();
-    const read = () => inventory(tableNames(query), query);
+    const files = migrations(root);
+    const todo = remaining(files, false, query);
+    requireSafe(apply || !todo.length, "Final export has pending migrations");
+    const read = () => snapshot(tableNames(query), query);
     const before = read();
-    const name = "0006_private_boards.sql";
-    const migration = readFileSync(join(root, "db/migrations", name));
-    requireSafe(pinned(name, migration), "Unpinned migration");
-    db.exec(migration.toString("utf8"));
-    return [
-      "Before 0006",
-      before,
-      "After 0006",
-      read(),
-      "Seeded members " + query(moderate(["members"], true)).length,
-    ].join("\n");
+    for (const name of todo) {
+      db.exec(String(files[name]));
+      db.prepare("INSERT INTO d1_migrations(name) VALUES (?)").run(name);
+    }
+    requireSafe(
+      !remaining(files, false, query).length &&
+        !query("PRAGMA foreign_key_check").length,
+      "Invalid migrated database",
+    );
+    const after = read();
+    requireSafe(
+      before.details.join("\n") === after.details.join("\n"),
+      "Family inventory changed during migration",
+    );
+    requireSafe(
+      Object.values(after.counts).every((n) => n === 0),
+      "Unexpected account or World records",
+    );
+    return { todo, after: [after.history, ...after.details].join("\n") };
   } finally {
     db.close();
   }
 }
-
-if (import.meta.main)
-  console.log(rehearse(readFileSync(process.argv[2], "utf8")));
+export function rehearse(exported, final) {
+  const { todo, after } = simulate(exported, true);
+  if (final !== undefined)
+    requireSafe(
+      simulate(final, false).after === after,
+      "Export inventories differ",
+    );
+  return [
+    "Pending: " + (todo.join(", ") || "none"),
+    after,
+    "Inventory unchanged",
+  ].join("\n");
+}
+if (import.meta.main) {
+  try {
+    requireSafe(
+      [3, 4].includes(process.argv.length),
+      "Expected before.sql [after.sql]",
+    );
+    console.log(
+      rehearse(
+        ...process.argv.slice(2).map((path) => readFileSync(path, "utf8")),
+      ),
+    );
+  } catch (error) {
+    console.error(
+      error instanceof Refusal
+        ? error.message
+        : "Rehearsal failed. Check private exports.",
+    );
+    process.exitCode = 1;
+  }
+}

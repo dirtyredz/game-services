@@ -74,43 +74,88 @@ export function bookmark(result) {
   );
   return result.bookmark;
 }
-const score = (r) => [r.canonical, r.name, r.score];
-const tables = {
-  scores: score,
-  shot_scores: score,
-  board_scores: (r) => [r.board, ...score(r)],
-  player_pictures: (r) => [
-    r.board ?? 0,
-    r.canonical,
-    r.extra_id ?? r.picture_id,
-  ],
-};
-export function inventory(present, query) {
-  return Object.entries(tables)
-    .map(([table, fields]) => {
-      if (!present.includes(table)) return table + ": absent";
-      const lines = query("SELECT * FROM " + table)
-        .map((r) => JSON.stringify(fields(r)))
-        .sort();
-      return (
-        table +
-        ": " +
-        lines.length +
-        " rows, sha256 " +
-        createHash("sha256").update(lines.join("\n")).digest("hex")
-      );
-    })
-    .join("\n");
-}
 
+const family = [
+  "scores",
+  "shot_scores",
+  "board_scores",
+  "player_pictures",
+  "family_names",
+  "devices",
+  "boards",
+  "board_members",
+  "name_reports",
+  "removed_names",
+];
+const accounts = [
+  "installations",
+  "accounts",
+  "enrollments",
+  "challenges",
+  "sessions",
+  "profiles",
+  "acknowledgements",
+  "profile_entries",
+  "support_requests",
+  "account_checks",
+];
+const world = ["world_entries", "world_attempts", "world_reports"];
+const ledger = (query) => query("SELECT name FROM d1_migrations ORDER BY id");
+export function inventory(present, query) {
+  const { history, details, counts } = snapshot(present, query);
+  return [
+    "Migrations: " + history,
+    ...details,
+    ...Object.entries(counts).map(
+      ([table, n]) => table + ": " + (n === null ? "absent" : n + " rows"),
+    ),
+  ].join("\n");
+}
+export function snapshot(present, query) {
+  const history = present.includes("d1_migrations")
+    ? ledger(query)
+        .map((r) => r.name)
+        .join(", ")
+    : "absent";
+  const details = family.map((table) => {
+    if (!present.includes(table)) return table + ": absent";
+    const fields =
+      table === "devices"
+        ? "id,token_hash,revoked"
+        : table === "boards"
+          ? "id,owner_device"
+          : "*";
+    const lines = query("SELECT " + fields + " FROM " + table)
+      .map((row) => JSON.stringify(row, Object.keys(row).sort()))
+      .sort();
+    return (
+      table +
+      ": " +
+      lines.length +
+      " rows, sha256 " +
+      createHash("sha256").update(lines.join("\n")).digest("hex")
+    );
+  });
+  const counts = Object.fromEntries(
+    [...accounts, ...world].map((table) => [
+      table,
+      present.includes(table)
+        ? query("SELECT count(*) AS n FROM " + table)[0].n
+        : null,
+    ]),
+  );
+  return { history, details, counts };
+}
+const roster = "0007_family_names.sql";
 const pins = {
+  [roster]: "c11c76d8ff7cb869b2ea4992e65bda11ee5e902977c610dfbdd97eef2e8217c5",
   "0004_level_scores.sql":
     "f3bc9c03d116ef171aaa157f7addc7def58825e0e3273d39bb973c5ad480075f",
   "0006_private_boards.sql":
     "4509ec693fd89f4d3dfac7c71745e35f8f293f4163b7cb2a610227bb1708ff9f",
 };
 // Refuses a pinned migration whose bytes changed. False for unpinned ones.
-export function pinned(name, content) {
+function pinned(name, content) {
   if (!Object.hasOwn(pins, name)) return false;
   requireSafe(
     createHash("sha256").update(content).digest("hex") === pins[name],
@@ -118,18 +163,23 @@ export function pinned(name, content) {
   );
   return true;
 }
-export function pending(files, history, allow0006) {
+export function pending(files, history, isStaging) {
   const names = Object.keys(files).sort();
   requireSafe(
     Array.isArray(history) &&
+      new Set(history.map((r) => r?.name)).size === history.length &&
       history.every(
-        (row, i) => typeof row?.name === "string" && row.name === names[i],
+        (r, i) => names.includes(r?.name) && (isStaging || r.name === names[i]),
       ),
     "Unexpected migration history",
   );
-  const todo = names.slice(history.length);
+  const applied = new Set(history.map((r) => r.name));
+  requireSafe(
+    isStaging || applied.has(roster),
+    "Production requires the released Family roster",
+  );
+  const todo = names.filter((name) => !applied.has(name));
   for (const name of todo) {
-    requireSafe(allow0006 || !name.startsWith("0006_"), "0006 held on live");
     if (pinned(name, files[name])) continue;
     const sql = String(files[name]).replace(
       /'(?:[^']|'')*'|--[^\n]*|\/\*[\s\S]*?\*\//g,
@@ -157,19 +207,57 @@ export function pending(files, history, allow0006) {
 export const tableNames = (query) =>
   query("SELECT name FROM sqlite_master WHERE type='table'").map((r) => r.name);
 
-export function migrate(source, isStaging, query, apply, release0006) {
-  const tables = tableNames(query);
+export function migrations(source) {
   const dir = join(source, "db/migrations");
-  const files = Object.fromEntries(
+  return Object.fromEntries(
     readdirSync(dir).map((name) => [name, readFileSync(join(dir, name))]),
   );
+}
+export function remaining(files, isStaging, query) {
+  const tables = tableNames(query);
   requireSafe(
     tables.includes("d1_migrations") ||
       (isStaging && tables.every((t) => t.startsWith("_"))),
     "Missing migration history",
   );
-  const history = tables.includes("d1_migrations")
-    ? query("SELECT name FROM d1_migrations ORDER BY id")
-    : [];
-  if (pending(files, history, isStaging || release0006).length) apply();
+  const history = tables.includes("d1_migrations") ? ledger(query) : [];
+  const todo = pending(files, history, isStaging);
+  const applied = (name) => history.some((r) => r.name === name);
+  if (applied("0006_private_boards.sql"))
+    requireSafe(
+      family.every((t) => t === "family_names" || tables.includes(t)),
+      "Incomplete Family schema",
+    );
+  requireSafe(
+    applied(roster) === tables.includes("family_names"),
+    "Roster history mismatch",
+  );
+  if (applied(roster)) {
+    const normalize = (sql) => sql.replace(/[\s;"]/g, "").toLowerCase();
+    requireSafe(
+      normalize(
+        query("SELECT sql FROM sqlite_master WHERE name='family_names'")[0].sql,
+      ) === normalize(String(files[roster])),
+      "Unexpected roster schema",
+    );
+  }
+  for (const [file, group] of [
+    ["0008_accounts.sql", accounts],
+    ["0009_world.sql", world],
+  ])
+    requireSafe(
+      group.every((t) => tables.includes(t) === applied(file)),
+      "Account or World history mismatch",
+    );
+  return todo;
+}
+export function migrate(source, isStaging, query, apply) {
+  const files = migrations(source);
+  if (remaining(files, isStaging, query).length) {
+    apply();
+    requireSafe(
+      !remaining(files, isStaging, query).length,
+      "Incomplete migration",
+    );
+  }
 }
