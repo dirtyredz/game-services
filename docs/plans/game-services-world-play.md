@@ -1,5 +1,27 @@
 # game-services world play (draft, not approved; do not build)
 
+## Chosen scope
+
+Written by the game-services lead, 2026-12-27, after the plan trimmer. It overrides the draft below. No build or deploy until the owner approves the world-play plan and mockups. No owner ask is cut.
+
+| Item | Decision | Why |
+|---|---|---|
+| G1 switches (`dk-98de62d3`): `ACCOUNTS=off\|star-sling` plus `WORLD`, closed by default, test bindings rejected, served bindings and route probes checked | keep, in existing files | World cannot open without it. |
+| G1 support-form game filtering; World admission moved ahead of authentication | cut; filtering returns at Math adoption | The served binding check already tells the modes apart. |
+| G1 new account-capable rollback pin | cut; reuse the existing rollback and rehearse World-off | No new machinery. Restate if the Star Sling lead needs more for its S10. |
+| G2 progress (`dk-2873d237`): union of owned ids, maximum level, omission keeps data, legacy digests unchanged | keep, as columns on `profiles`, not a new table | Same guarded write, restore and delete as the profile. |
+| G2.4 publish visibility and removal (`family_names`, `removed_names`) | keep | Protects deletion; the Star Sling S2 asks for it. Drop only if its lead confirms no publish call. |
+| Android `Preview` extension, new queueing for equipment changes, new sync or module files | cut | `AccountSession.save` already queues whenever called; keep one test. |
+| One migration `0010` holding progress columns and the blocks table | keep | Design both before it ships; no populated-table rehearsal yet. |
+| Populated-account-table rehearsal | defer to the next migration | Tables are empty. Add the new names to the inventory lists. |
+| G3 report review (`dk-1167b4bf`) with stale-review precondition | keep; move the existing `world.mjs` moderation, one copy only | Operator path. |
+| G4 rejected turns (`dk-7ef1728c`) including the refresh-failure distinction | keep as drafted | Real state write-back hazard. |
+| G5 blocking and alias change (`dk-4c0f334c`) | keep the features; alias change reuses the enroll upsert, no replacement protocol | On the approved mockups. |
+| Separate two-phone validation run here | cut; run once jointly with Star Sling, same metric and target | This repo has no screens. |
+| Full Family adoption items (S2.5) | defer (star-sling `dk-8fac9a1a`) | Already deferred. |
+
+Open check for the Star Sling lead before G2: does the app call publish, and will it compile the library as a separate module (which needs `InstallationStorage.credential` public)?
+
 ## Owner asks (verbatim)
 
 **Approval required before any build or deployment.** Skippy must approve the Star Sling world-play plan and review its phone and portrait wall-board mockups. Blocking and self-service alias changes remain in scope. Removing either needs owner OK.
