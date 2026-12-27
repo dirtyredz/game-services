@@ -10,6 +10,7 @@ The owner approved the plan and mockups. This section overrides the Chosen scope
 - **Migration `0010`:** progress columns and the blocks table. Agree the G3 to G5 and start-level contract before it is final.
 - **Owner asks added:** "Only new, server-checked games go public (harder to fake)". Start a public game at any saved level: "Yes". The server check stays invisible on every game: there is one game and no public or local mode.
 - **Validation timing (Skippy ruling, 2026-12-27):** code sign-off does not wait for it. The two-phone staging baseline and comparison are due at the staging step and must PASS before any production deploy. Staging deploys need Skippy's OK; accounts stay off until the owner's Google client IDs exist.
+- **Reviewed SHA for Star Sling:** `db1ae6a` (Release 1 service and Android library; sign-off PASS 2026-12-27, staging validation pending).
 
 ## Chosen scope
 
