@@ -383,6 +383,8 @@ There is no `game-services` remote yet. ANU’s committed-checkout workflow can 
 
 ## Validation
 
+**Timing (amended 2026-12-26).** The first push is unreleased code: nothing is consumed by a game and nothing serves players, so no outcome is claimed by it and no owner-ask row closes on it. Each measurement below is a post-apply check with unchanged metric and target: family preservation at the S1 live cutover (baseline measured before it), account recovery and deletion on the deployed staging Worker before a game release uses it, World and second-game adoption at S5 release and S6.
+
 Independent `validator` following `agents/validator.md`. The orchestrator records baseline evidence against the pre-change SHA before developer dispatch. The implementer supplies reproducible builds and instrumentation only.
 
 ### Family preservation and child naming

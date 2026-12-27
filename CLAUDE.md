@@ -1,19 +1,26 @@
 # game-services
 
 Shared game services (database, Worker API, Android client library). Map: `STRUCTURE.md`; docs:
-`docs/`. No product code yet.
+`docs/`. Each game owns its screens.
 
 ## Fast gate
 
-From the repo root, after `npm ci`:
+From the repo root, with Node 22.22.1 and `npm ci --offline` from a populated cache:
 
 ```powershell
+npm run typecheck
+npm run test:fast
 npm run lint
 npm run format:check
 npm run check:unused
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/owner/owner-run.test.ps1
 dk check
 ```
+
+For Android changes, run `fastCheck` from `anu.commands.json` on ANU only. Use `anu_sync` on
+committed HEAD, wait for success, then `anu_run` with that SHA as `revision`. Wait for the shared
+queue. Run one heavy job at a time. No local Gradle or emulator. The job runs the library's debug
+JVM tests and assembles the debug AAR with JDK 21 and SDK 36.
 
 The structure review gates publishing (`.git/hooks`).
 

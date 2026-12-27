@@ -1,0 +1,93 @@
+import worker from "../../../src/worker/index.ts";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { adult, install, player } from "./accountFixture.ts";
+import { ranked } from "./worldFixture.ts";
+
+test("only acknowledged competitive stacks unlock starts, including the last partial stack", async (t) => {
+  const { start, call, run, key } = await ranked(t);
+  const { refresh } = await call("auth/recover", { key });
+  for (const level of [0, 1.5, 2, 335]) await start(level, 422);
+  const first = await run(29, 0);
+  assert.equal((await call("world/submit", first)).maxStart, 1);
+  const full = await run();
+  await start(2, 422);
+  assert.equal((await call("world/submit", full)).maxStart, 2);
+  const next = await run(59, 0, 2);
+  await call("world/submit", { ...next, score: 29 }, 422);
+  await call("world/submit", { ...next, score: 60, durationMs: 2499 }, 422);
+  assert.equal((await call("world/submit", next)).maxStart, 2);
+  const limit = await run(9990, 332 * 2500, 2);
+  await call("auth/refresh", { refresh });
+  assert.equal((await call("world/submit", limit)).maxStart, 334);
+  const final = await run(9999, 0, 334);
+  await call("world/submit", { ...final, score: 10000 }, 422);
+  assert.equal((await call("world/submit", final)).best, 9999);
+});
+
+test("elapsed time, immutable identity, exact retries after improvement and expiry", async (t) => {
+  const { start, call, run, profile, sql, key, env } = await ranked(t);
+  const turn = {
+    profile,
+    attempt: await start(),
+    score: 30,
+    startLevel: 1,
+    rules: 1,
+    durationMs: 2500,
+  };
+  await call("world/submit", turn, 409);
+  t.mock.timers.tick(2500);
+  await call("world/submit", { ...turn, rules: 6 }, 422);
+  await call("world/submit", { ...turn, startLevel: 2 }, 409);
+  await call("world/submit", { ...turn, durationMs: 2499 }, 422);
+  const receipt = await call("world/submit", turn);
+  await call("world/submit", await run(60, 5000));
+  assert.deepEqual(await call("world/submit", turn), receipt);
+  await call("world/submit", { ...turn, score: 31 }, 409);
+  await call("world/submit", { ...turn, durationMs: 2501 }, 409);
+  assert.equal(
+    sql.prepare("SELECT count(*) n FROM world_attempts WHERE score IS NOT NULL").get()?.n,
+    2,
+  );
+  const { refresh } = await call("auth/recover", { key });
+  const late = await run();
+  t.mock.timers.tick(1800000);
+  await call("auth/refresh", { refresh });
+  await call("world/submit", late, 409);
+  await worker.scheduled({} as ScheduledController, env);
+  assert.equal(sql.prepare("SELECT count(*) n FROM world_attempts").get()?.n, 0);
+  assert.equal((await call("world/status", { profile })).best, 60);
+});
+
+test("attempts survive refresh but cannot move to another profile, installation or sign-in", async (t) => {
+  const { env, key, call, run } = await ranked(t);
+  const { refresh } = await call("auth/recover", { key });
+  const turn = await run();
+  const other = await install(env.DB);
+  await other.call("eligibility", adult);
+  await other.call("auth/recover", { key });
+  await other.call("world/submit", turn, 503);
+  other.config.WORLD = "on";
+  await other.call("world/submit", turn, 409);
+  const { profile } = await call("profiles/attach", {
+    ...player,
+    operation: "second",
+  });
+  await call("world/enroll", {
+    profile,
+    color: 1,
+    object: 1,
+    number: 1,
+    picture: 0,
+    optIn: true,
+  });
+  await call("world/submit", { ...turn, profile }, 409);
+  await call("auth/refresh", { refresh });
+  await call("world/submit", turn);
+  const pending = await run();
+  await call("auth/recover", { key });
+  await call("world/submit", pending, 409);
+  await call("eligibility", { ...adult, age: "under13" });
+  await call("auth/recover", { key });
+  await call("world/submit", pending, 403);
+});

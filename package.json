@@ -3,15 +3,24 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint": "oxlint --no-error-on-unmatched-pattern",
-    "lint:fix": "oxlint --fix --no-error-on-unmatched-pattern",
-    "format": "prettier --write .",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
     "format:check": "prettier --check .",
-    "check:unused": "knip"
+    "check:unused": "knip",
+    "migrate:local": "wrangler d1 migrations apply game-services-local --local",
+    "deploy": "node scripts/cloudflare/deploy.mjs",
+    "test:fast": "node --experimental-strip-types --test tests/worker/*.test.ts tests/worker/accounts/*.test.ts tests/cloudflare/*.test.mjs",
+    "lint:fix": "oxlint --fix",
+    "format": "prettier --write ."
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20260822.1",
+    "@types/node": "22.20.8",
     "knip": "6.45.1",
     "oxlint": "1.89.0",
-    "prettier": "3.9.10"
+    "prettier": "3.9.10",
+    "typescript": "5.9.3",
+    "wrangler": "4.125.0",
+    "miniflare": "5.20260820.0-alpha"
   }
 }
