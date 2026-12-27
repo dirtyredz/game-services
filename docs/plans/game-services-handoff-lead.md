@@ -6,7 +6,7 @@ You are the project lead for game-services. Report to Skippy (`report_to_skippy`
 
 - **S1 is done.** game-services is the only authorized deploy and migration path for the `star-sling` Worker and D1. Record: [S1 outcome](game-services-s1.md#outcome).
 - Serving `9d45afd1-452b-4982-b531-b6ce9eaef3d7` from `7cd7ad40ac9e7436a7ab00a7bbe83679d1a5efe1`, D1 ledger through 0009.
-- **Open: the wall board is not checked** (the owner couldn't). Server evidence is unconfirmed: only member 1 was seen after cutover, and `last_seen` is written before authorization checks (`src/worker/access.ts`), so it proves no successful read. Skippy asks the owner later.
+- **Wall board check: PASSED.** The owner confirmed it on 2026-12-27 at about 12:11 AM CT ("it was good"): names, bests and pictures show against the new Worker.
 - `dk-abdc877c` (the umbrella feature) stays open. No CI workflows.
 
 ## Production operations
