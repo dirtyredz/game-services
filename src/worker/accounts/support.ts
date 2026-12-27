@@ -1,11 +1,10 @@
 import { allowed, hash } from "../access.ts";
-import { gameId } from "./eligibility.ts";
 
 function page(content: string, status = 200) {
   return new Response(
     `<!doctype html><html lang="en"><meta charset="utf-8">
  <meta name="viewport" content="width=device-width, initial-scale=1">
- <title>Game account help</title>
+ <title>Star Sling account help</title>
  <style>body{font:1.1rem/1.5 system-ui;max-width:36rem;margin:3rem auto;padding:0 1rem;overflow-wrap:anywhere}label,button{display:block;margin:1rem 0}select,button{font:inherit;padding:.4rem;max-width:100%}</style>
  <main>${content}</main></html>`,
     {
@@ -24,19 +23,21 @@ function page(content: string, status = 200) {
 
 export async function support(request: Request, db: D1Database, url: URL) {
   const deletion = url.pathname === "/delete-account";
-  const heading = deletion ? "Request shared account deletion" : "Account recovery help";
+  const heading = deletion
+    ? "Request Star Sling account deletion"
+    : "Star Sling account recovery help";
   if (request.method === "GET")
     return page(`<h1>${heading}</h1>
- <p>Star Sling and Math Hyperdrive share account recovery. Never send a password, token or recovery key.</p>
+ <p>Never send a password, token or recovery key.</p>
  ${
    deletion
-     ? `<p>Deleting your account removes saved players, pictures, progress and linked entries across both games. Other family members keep their board. Device-only copies stay on those devices.</p>
+     ? `<p>Deleting your account removes saved players, pictures, progress and linked entries in Star Sling. Other family members keep their board. Device-only copies stay on those devices.</p>
  <p>After ownership review, active records are removed immediately, with a target of 30 days from request. Backup expiry is targeted within 30 days of removal. Request references expire after 30 days.</p>`
      : `<p>Try your original Google account or saved key. Only acknowledged saves can be restored. A name, score, screenshot or invitation cannot prove ownership.</p>`
  }
- <p>This opens a request for manual review. Keep the reference for the game's support team. This form cannot sign you in or erase data directly.</p>
+ <p>This opens a request for manual review. Keep the reference for Star Sling support. This form cannot sign you in or erase data directly.</p>
  <form method="post" action="${url.pathname}">
- <label>Game <select name="game"><option value="star-sling">Star Sling</option><option value="math-hyperdrive">Math Hyperdrive</option></select></label>
+ <input type="hidden" name="game" value="star-sling">
  <label>Account method <select name="method"><option value="google">Google</option><option value="key">Recovery key</option><option value="lost">No credentials</option></select></label>
  <button>${heading}</button></form>`);
   if (request.method !== "POST") return page("Method unavailable", 405);
@@ -68,9 +69,14 @@ export async function support(request: Request, db: D1Database, url: URL) {
     text += new TextDecoder().decode(value);
   }
   const form = new URLSearchParams(text);
-  const game = gameId(form.get("game")),
+  const game = form.get("game"),
     method = form.get("method");
-  if (!game || !method || !["key", "google", "lost"].includes(method) || form.size !== 2)
+  if (
+    game !== "star-sling" ||
+    !method ||
+    !["key", "google", "lost"].includes(method) ||
+    form.size !== 2
+  )
     return page("Invalid form", 400);
   const reference = crypto.randomUUID();
   await db
@@ -78,7 +84,7 @@ export async function support(request: Request, db: D1Database, url: URL) {
     .bind(reference, game, deletion ? "delete" : "recover", method, minute * 60)
     .run();
   return page(
-    `<h1>Request received</h1><p>Give this reference to the game’s support team within 30 days to verify ownership.</p><strong>${reference}</strong><p>No account changes have been made.</p>`,
+    `<h1>Request received</h1><p>Give this reference to Star Sling support within 30 days to verify ownership.</p><strong>${reference}</strong><p>No account changes have been made.</p>`,
     202,
   );
 }

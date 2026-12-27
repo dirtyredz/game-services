@@ -72,9 +72,11 @@ test("public deletion requests and lost-credential help collect no credentials a
   const origin = "https://example.invalid";
   for (const path of ["/delete-account", "/recovery-help"]) {
     const page = await worker.fetch(new Request(origin + path), env);
-    assert.match(await page.text(), /Star Sling and Math Hyperdrive/);
+    const html = await page.text();
+    assert.match(html, /Star Sling/);
+    assert.doesNotMatch(html, /math|shared|both games|<select name="game"/i);
     assert.match(page.headers.get("content-security-policy")!, /frame-ancestors 'none'/);
-    const post = (method: string, source = origin) =>
+    const post = (method: string, source = origin, game = "star-sling") =>
       worker.fetch(
         new Request(origin + path, {
           method: "POST",
@@ -82,21 +84,28 @@ test("public deletion requests and lost-credential help collect no credentials a
             Origin: source,
             "Content-Type": "application/x-www-form-urlencoded",
           },
-          body: "game=star-sling&method=" + method,
+          body: "game=" + game + "&method=" + method,
         }),
         env,
       );
     assert.equal((await post("key", "https://other.invalid")).status, 403);
     assert.equal((await post("key&key=sentinel")).status, 400);
+    t.mock.timers.tick(60000);
+    assert.equal((await post("lost", origin, "math-hyperdrive")).status, 400);
     for (const method of path === "/delete-account" ? ["key", "google"] : ["lost"]) {
       const confirmation = await post(method);
       assert.equal(confirmation.status, 202);
-      assert.match(await confirmation.text(), /Request received/);
+      const receipt = await confirmation.text();
+      assert.match(receipt, /Request received/);
+      assert.match(receipt, /Star Sling/);
+      assert.doesNotMatch(receipt, /math|shared|both games/i);
     }
   }
   assert.equal(sql.prepare("SELECT count(*) n FROM support_requests").get()?.n, 3);
   assert.equal(sql.prepare("SELECT count(*) n FROM accounts").get()?.n, 1);
   t.mock.timers.tick(31 * 86400000);
+  await worker.scheduled({} as ScheduledController, { ...env, ACCOUNTS: "off" });
+  assert.equal(sql.prepare("SELECT count(*) n FROM support_requests").get()?.n, 3);
   await worker.scheduled({} as ScheduledController, env);
   assert.deepEqual(sql.prepare("SELECT * FROM support_requests").all(), []);
 });

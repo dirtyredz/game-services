@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type test from "node:test";
 import { readFileSync } from "node:fs";
-import worker from "../../../src/worker/index.ts";
+import deployed, { createWorker } from "../../../src/worker/index.ts";
 import { fixture } from "../fixture.ts";
 
 export const adult = { age: "18+", policy: 1, saves: true, world: true };
@@ -37,9 +37,10 @@ type Reply = {
 };
 
 export async function install(DB: D1Database, game = "star-sling") {
+  const worker = game === "star-sling" ? deployed : createWorker(["star-sling", "math-hyperdrive"]);
   const env = {
     DB,
-    TEST_ACCOUNTS: true,
+    ACCOUNTS: "star-sling",
     WORLD: "off",
     GOOGLE_STAR_SLING: "test-star",
     GOOGLE_MATH_HYPERDRIVE: "test-math",
@@ -93,5 +94,5 @@ export async function setup(t: test.TestContext) {
   const { sql, env } = await fixture(t);
   sql.exec(readFileSync("db/migrations/0008_accounts.sql", "utf8"));
   sql.exec(readFileSync("db/migrations/0009_world.sql", "utf8"));
-  return { sql, env: { ...env, TEST_ACCOUNTS: true }, ...(await install(env.DB)) };
+  return { sql, env: { ...env, ACCOUNTS: "star-sling", WORLD: "off" }, ...(await install(env.DB)) };
 }

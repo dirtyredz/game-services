@@ -1,7 +1,7 @@
 import { world } from "../world/enrollment.ts";
 import { access } from "../access.ts";
 import { authenticate, challenge, rotate } from "./credentials.ts";
-import { consent, eligibility, gameId } from "./eligibility.ts";
+import { consent, eligibility, type Game } from "./eligibility.ts";
 import { erase } from "./erasure.ts";
 import { audience, type GoogleConfig } from "./google.ts";
 import { jsonBody } from "../requestBody.ts";
@@ -33,9 +33,8 @@ export async function accounts(
   request: Request,
   env: GoogleConfig & { DB: D1Database; WORLD?: string },
   path: string,
+  game: Game,
 ) {
-  const game = gameId(request.headers.get("X-Game-Id"));
-  if (!game) return 400;
   const db = env.DB;
   const result = await access(db, request, false, game);
   if (typeof result === "number") return result;

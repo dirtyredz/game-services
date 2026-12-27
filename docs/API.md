@@ -1,19 +1,19 @@
 # Game API
 
-## S1 Family
+## Family
 
-POST `/v1/devices` with no body and an omitted or Star Sling game header (`X-Game-Id: star-sling`). Use the returned bearer on v2. Other registrations, `/v3/*`, `/delete-account` and `/recovery-help` return 404 in S1.
+POST `/v1/devices` with no body and an omitted or Star Sling game header (`X-Game-Id: star-sling`). Use the returned bearer on v2. Other games cannot register.
 
 - POST `/v2/board/name` with JSON `{name}` only. Members need current terms even on board 0. Use 2-12 Latin letters after trimming and NFC normalization. Repeats return `{added:true}` without replacing spelling. Removed names return 410 and a new name beyond 32 distinct score, picture and roster keys returns 409.
 - GET `/v2/scores?totals=1&roster=1` returns `{scores,roster}`. Each unplayed roster entry has a name and optional pictureId. Earned zeroes stay in scores. Without both flags the response has only scores.
 
-## Account, recovery and World (tests only)
+## Account, recovery and World
 
-Each game supplies its own screens. Keep guest play offline. Register only after a deliberate online action. The Worker has no production audience configured here.
+Each game supplies its own screens. Keep guest play offline. Register only after a deliberate online action. Family mode (both switches off) returns 404 for `/v3/*`, `/delete-account` and `/recovery-help`. Missing or invalid switches also close these routes. With `ACCOUNTS=star-sling`, both World settings enable accounts and support for Star Sling alone. With `WORLD=off`, authenticated World calls return 503. With `WORLD=on`, age, consent and enrollment rules still apply.
 
 ## Wire contract
 
-- Use HTTPS. POST `/v1/devices` with no body and `X-Game-Id: star-sling` or `math-hyperdrive`. Expect 201 and `{token}`. Older registrations default to Star Sling. Register separately for each game.
+- Use HTTPS. POST `/v1/devices` with no body and `X-Game-Id: star-sling`. Expect 201 and `{token}`. Older registrations default to Star Sling.
 - On every `/v3` request send the same `X-Game-Id` and `Authorization: Bearer <token>`. Session routes also take `X-Access-Token: <access>`. Never put credentials in URLs, analytics, logs or device backups.
 - Routes below use POST with `Content-Type: application/json` and an object up to 8192 bytes, including `{}` for empty inputs. GET has no body. Success is 200 JSON with `Cache-Control: no-store`. Times are Unix seconds. IDs are opaque.
 - Errors are `{error: status}` except for the two recovery decisions below. Handle 400 malformed input, 401 invalid or expired proof, 403 revoked or ineligible installation, 404 missing profile, 405 wrong method, 409 conflict, 413 oversized input, 415 wrong media type, 422 invalid player data, 429 rate limit and 503 unavailable. Back off on temporary failures. Never convert recovery failure into registration automatically.
@@ -94,4 +94,4 @@ Persist completed submissions until acknowledged or expired (30 minutes from iss
 
 ## Public requests
 
-GET `/delete-account` or `/recovery-help` without credentials. Each page posts its own same-origin URL-encoded form with `game` and `method` (`google`, `key` or `lost`). A 202 confirmation supplies a reference to give the game's support team for manual ownership review. A reference grants no account access. No browser sign-in or automatic erasure occurs. Requests expire after 30 days. Before release establish the support channel, verify backup expiry and rehearse reviewed erasure within the 30-day target.
+GET `/delete-account` or `/recovery-help` without credentials. Each page posts its own same-origin URL-encoded form with fixed `game=star-sling` and `method` (`google`, `key` or `lost`). A 202 confirmation supplies a reference to give Star Sling support for manual ownership review. A reference grants no account access. No browser sign-in or automatic erasure occurs. Requests expire after 30 days. Before release establish the support channel, verify backup expiry and rehearse reviewed erasure within the 30-day target.

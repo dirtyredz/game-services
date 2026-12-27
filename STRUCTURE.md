@@ -22,7 +22,7 @@ scripts/owner/
 docs/
 ```
 
-- `src/worker/index.ts` is the Worker entry. Root `package.json` and `tsconfig.json` cover it
+- `src/worker/index.ts` is the Worker entry and gates Star Sling accounts and scheduled cleanup. Root `package.json` and `tsconfig.json` cover it
   and the Node tests in `tests/worker/`.
 - In `src/worker/`, `accounts/` owns v3: `accounts.ts` routes it, `eligibility.ts` and `sessions.ts`
   enforce installation and account scope, `credentials.ts` and `google.ts` handle proofs, `saves.ts`
