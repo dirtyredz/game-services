@@ -17,7 +17,7 @@ test("indexed top 100, stable ties across the cutoff and exact own competition r
     if (i === 104) sql.exec("INSERT INTO enrollments SELECT id,'math-hyperdrive' FROM accounts");
     sql
       .prepare(
-        "INSERT INTO profiles SELECT ?,account,?,NULL,NULL,1,1,0,1,0 FROM profiles WHERE id=?",
+        "INSERT INTO profiles(id,account,game,revision,rules,best,progress,saved) SELECT ?,account,?,1,1,0,1,0 FROM profiles WHERE id=?",
       )
       .run("p" + i, game, profile);
     sql

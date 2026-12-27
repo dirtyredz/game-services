@@ -32,6 +32,9 @@ function simulate(exported, apply) {
       "Invalid migrated database",
     );
     const after = read();
+    query(
+      "SELECT reached_level,owned_ids,background,launcher,balloons FROM profiles LIMIT 0",
+    );
     requireSafe(
       isDeepStrictEqual(before.tables, after.tables),
       "Family inventory changed during migration",

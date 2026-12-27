@@ -94,5 +94,6 @@ export async function setup(t: test.TestContext) {
   const { sql, env } = await fixture(t);
   sql.exec(readFileSync("db/migrations/0008_accounts.sql", "utf8"));
   sql.exec(readFileSync("db/migrations/0009_world.sql", "utf8"));
+  sql.exec(readFileSync("db/migrations/0010_star_sling_progress.sql", "utf8"));
   return { sql, env: { ...env, ACCOUNTS: "star-sling", WORLD: "off" }, ...(await install(env.DB)) };
 }

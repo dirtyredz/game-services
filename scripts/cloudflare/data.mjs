@@ -100,6 +100,7 @@ const accounts = [
   "account_checks",
 ];
 const world = ["world_entries", "world_attempts", "world_reports"];
+const blocks = ["world_blocks"];
 const ledger = (query) => query("SELECT name FROM d1_migrations ORDER BY id");
 export function inventory(present, query) {
   const found = snapshot(present, query);
@@ -141,7 +142,7 @@ export function snapshot(present, query) {
     family.map((table) => [table, digest(table)]),
   );
   const counts = Object.fromEntries(
-    [...accounts, ...world].map((table) => [
+    [...accounts, ...world, ...blocks].map((table) => [
       table,
       present.includes(table)
         ? query("SELECT count(*) AS n FROM " + table)[0].n
@@ -248,6 +249,7 @@ export function remaining(files, isStaging, query) {
   for (const [file, group] of [
     ["0008_accounts.sql", accounts],
     ["0009_world.sql", world],
+    ["0010_star_sling_progress.sql", blocks],
   ])
     requireSafe(
       group.every((t) => tables.includes(t) === applied(file)),

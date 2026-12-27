@@ -84,6 +84,10 @@ for (const [scope, route] of Object.entries(routes)) {
       target: alias,
       reason: "alias",
     });
+    const block = sql.prepare("INSERT INTO world_blocks VALUES('star-sling',?,?)");
+    block.run(profile, reporter);
+    block.run(reporter, profile);
+    sql.prepare("UPDATE profiles SET owned_ids=? WHERE id=?").run('[ "ice" ]', profile);
     config.WORLD = "off";
     await call("world/standings", { profile }, 503);
     await call(route, { confirm: scope, profile });
@@ -95,7 +99,8 @@ for (const [scope, route] of Object.entries(routes)) {
       sql.prepare("SELECT count(*) n FROM world_entries WHERE profile=?").get(profile)?.n,
       0,
     );
-    for (const table of ["world_attempts", "world_reports"])
+    assert.equal(sql.prepare("SELECT * FROM profiles WHERE id=?").get(profile), undefined);
+    for (const table of ["world_attempts", "world_reports", "world_blocks"])
       assert.equal(sql.prepare("SELECT count(*) n FROM " + table).get()?.n, 0);
   });
 }

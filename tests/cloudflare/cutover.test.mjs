@@ -96,8 +96,19 @@ test("rehearsal checks protected rows, schema and dormant tables across exports"
   const before =
     fixture(released) + "INSERT INTO family_names VALUES(0,'pip','Pip');";
   const after = before + names.slice(8).map(apply).join("");
-  assert.match(rehearse(before), /Pending: 0008_accounts.sql, 0009_world.sql/);
+  assert.match(
+    rehearse(before),
+    /Pending: 0008_accounts.sql, 0009_world.sql, 0010_star_sling_progress.sql/,
+  );
   assert.match(rehearse(after), /Pending: none/);
+  assert.match(
+    rehearse(fixture(names.slice(0, 10))),
+    /Pending: 0010_star_sling_progress.sql/,
+  );
+  assert.throws(
+    () => rehearse(after + "DROP TABLE world_blocks;"),
+    /history mismatch/,
+  );
   assert.match(
     rehearse(before, after + "UPDATE devices SET last_seen=2;"),
     /Inventory unchanged/,
