@@ -414,6 +414,11 @@ Independent `validator` following `agents/validator.md`. The orchestrator record
 - Target: Exact ranks and one receipt per accepted attempt. Zero restricted access, cross-game leakage, inherited competitive scores or unearned starts.
 - Baseline: pending
 
+### Cloudflare token enrollment (dk-e7965b2a)
+
+- Post-apply: the owner's successful run stores the Agents item `Game Services Cloudflare`. Satisfied 2026-12-26 with the script at `7dfb6fb`.
+- Automated tests: the Enter prompt writes no typed or pasted input to output, and nothing touches the clipboard after reading it.
+
 ### Fast-gate duration
 
 - Claim: Routine product verification fits the owner’s two-minute fast gate.
