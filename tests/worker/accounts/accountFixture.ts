@@ -39,6 +39,7 @@ type Reply = {
 export async function install(DB: D1Database, game = "star-sling") {
   const env = {
     DB,
+    TEST_ACCOUNTS: true,
     WORLD: "off",
     GOOGLE_STAR_SLING: "test-star",
     GOOGLE_MATH_HYPERDRIVE: "test-math",
@@ -92,5 +93,5 @@ export async function setup(t: test.TestContext) {
   const { sql, env } = await fixture(t);
   sql.exec(readFileSync("db/migrations/0008_accounts.sql", "utf8"));
   sql.exec(readFileSync("db/migrations/0009_world.sql", "utf8"));
-  return { sql, env, ...(await install(env.DB)) };
+  return { sql, env: { ...env, TEST_ACCOUNTS: true }, ...(await install(env.DB)) };
 }

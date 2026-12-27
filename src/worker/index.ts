@@ -1,4 +1,5 @@
 import { boardRequest, expireInvitations, termsVersion } from "./boards.ts";
+import { addName } from "./roster.ts";
 import { moderate } from "./moderation.ts";
 import { access, expire } from "./access.ts";
 import { putPicture } from "./pictures.ts";
@@ -13,6 +14,7 @@ type Env = GoogleConfig & {
   DB: D1Database;
   BOARD_SHARING?: string;
   WORLD?: string;
+  TEST_ACCOUNTS?: boolean;
 };
 const boardPaths = [
   "/v2/board",
@@ -32,32 +34,43 @@ function reply(status: number, data: unknown = { error: status }) {
   });
 }
 
+const accountsEnabled = (env: Env) => env.TEST_ACCOUNTS === true;
+
 export default {
   async scheduled(_event: ScheduledController, env: Env) {
     await expireInvitations(env.DB);
     await expire(env.DB);
-    await expireAccounts(env.DB);
+    if (accountsEnabled(env)) await expireAccounts(env.DB);
   },
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
       const url = new URL(request.url);
       const path = url.pathname;
-      if (path === "/delete-account" || path === "/recovery-help")
-        return await support(request, env.DB, url);
-      if (path.startsWith("/v3/")) {
+      const help = path === "/delete-account" || path === "/recovery-help";
+      const v3 = path.startsWith("/v3/");
+      const register = path === "/v1/devices";
+      const game = gameId(request.headers.get("X-Game-Id") ?? "star-sling");
+      if (
+        !accountsEnabled(env) &&
+        (help || v3 || (register && game !== "star-sling"))
+      )
+        return reply(404);
+      if (help) return await support(request, env.DB, url);
+      if (v3) {
         const data = await accounts(request, env, path);
         if (typeof data === "object" && "error" in data)
           return reply(data.error === "switch_credential" ? 401 : 409, data);
         return respond(data);
       }
       const totals = url.searchParams.get("totals") === "1";
-      const register = path === "/v1/devices";
+      const setup = path === "/v2/board/name";
       const moderation =
         path === "/v2/board/report" || path === "/v2/board/remove";
       const picture = path === "/v2/picture";
       if (
         !boardPaths.includes(path) &&
         !moderation &&
+        !setup &&
         !register &&
         !picture &&
         path !== shots.path
@@ -82,7 +95,6 @@ export default {
           }
         }
       }
-      const game = gameId(request.headers.get("X-Game-Id") ?? "star-sling");
       if (!game || (!register && game !== "star-sling")) return reply(403);
       const result = await access(env.DB, request, register, game);
       if (typeof result === "number") return reply(result);
@@ -94,10 +106,12 @@ export default {
         );
       if (
         result.board === null ||
-        ((result.board !== 0 || moderation) && result.terms !== termsVersion)
+        ((result.board !== 0 || moderation || setup) &&
+          result.terms !== termsVersion)
       )
         return reply(403);
       const member = { id: result.id, board: result.board };
+      if (setup) return respond(await addName(env.DB, member, request));
       if (moderation)
         return respond(
           await moderate(env.DB, member, request, path, result.minute),
@@ -108,7 +122,15 @@ export default {
         return respond(saved);
       }
       if (request.method === "GET")
-        return reply(200, { scores: await standings(env.DB, member, totals) });
+        return reply(
+          200,
+          await standings(
+            env.DB,
+            member,
+            totals,
+            totals && url.searchParams.get("roster") === "1",
+          ),
+        );
       if (request.method !== "POST") return reply(405);
       const input = await submission(request);
       if (typeof input === "number") return reply(input);

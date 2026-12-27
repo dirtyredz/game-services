@@ -44,6 +44,8 @@ test("empty local D1 migrates through the complete chain and serves v1, v2 and m
       "e0d4ea3f8919dda323f50ce591a69864cf20c18fea3e98fe8e8c4e0fdfa0a0f0",
     "0006_private_boards.sql":
       "4509ec693fd89f4d3dfac7c71745e35f8f293f4163b7cb2a610227bb1708ff9f",
+    "0007_family_names.sql":
+      "c11c76d8ff7cb869b2ea4992e65bda11ee5e902977c610dfbdd97eef2e8217c5",
   };
   assert.deepEqual(
     files.slice(0, Object.keys(imported).length),
