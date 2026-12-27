@@ -219,3 +219,20 @@ test("production versions preserves the original Family rollback pin", async () 
     assert.equal(current, old);
   });
 });
+
+test("a probe waits out the previous version still serving at the edge", async () => {
+  const answers = [401, 503];
+  const api = async (path, options) =>
+    path.endsWith("/versions")
+      ? { id: "hold" }
+      : options
+        ? {}
+        : {
+            deployments: [
+              { versions: [{ version_id: "hold", percentage: 100 }] },
+            ],
+            bindings: [{ name: "DB", type: "d1", id: staging.uuid }],
+          };
+  await maintain(staging, api, async () => ({ status: answers.shift() }));
+  assert.equal(answers.length, 0);
+});

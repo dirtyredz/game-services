@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { devNull } from "node:os";
+import { setTimeout as delay } from "node:timers/promises";
 import {
   root,
   account,
@@ -117,11 +118,16 @@ export async function versions(target, api, file = record(target)) {
     ),
   ].join("\n");
 }
+// The edge can serve the previous version for a while after activation.
 async function probe(target, request, path, status) {
-  const res = await request("https://" + target.host + path, {
-    redirect: "error",
-  });
-  requireSafe(res.status === status, "Verification failed for " + path);
+  for (let tries = 1; ; tries++) {
+    const res = await request("https://" + target.host + path, {
+      redirect: "error",
+    });
+    if (res.status === status) return;
+    requireSafe(tries < 10, "Verification failed for " + path);
+    await delay(2000);
+  }
 }
 export async function rollback(
   target,
