@@ -109,8 +109,7 @@ test("clipboard commands never carry the value", () => {
     return secret + "\r\n";
   });
   assert.equal(clipboard.read(), secret);
-  clipboard.clear();
-  assert.match(scripts.join("\n"), /Get-Clipboard[^]*Clear\(\)/);
+  assert.match(scripts.join("\n"), /Get-Clipboard/);
   assert.ok(!scripts.join().includes(secret));
   const broken = windowsClipboard(() => {
     throw new Error("no clipboard");
@@ -170,7 +169,6 @@ async function scenario(failure, args = []) {
   const read = async () => (calls.push("typed"), value());
   const clipboard = {
     read: () => (calls.push("read"), value()),
-    clear: () => calls.push("clear"),
   };
   const id = failure === "invalid account" ? "../" : account;
   const status = await login(
@@ -200,11 +198,10 @@ test("a good token is probed, stored once and limits are stated", async () => {
     "/d1/database/" + staging.uuid,
     "check",
     "write",
-    "read",
-    "clear",
   ]);
   assert.match(output, /a token of 45 characters ending in \u2026ssss/);
   assert.match(output, /Confirm/);
+  assert.match(output, /copy something else/i);
 });
 test("failed checks never write the vault item", async () => {
   for (const [failure, message] of [
@@ -222,15 +219,14 @@ test("failed checks never write the vault item", async () => {
   ]) {
     const { calls, output } = await scenario(failure);
     assert.ok(!calls.includes("write"), failure);
-    assert.ok(!calls.includes("clear"), failure);
     assert.match(output, message);
     if (failure === "existing item") assert.ok(!calls.includes("read"));
   }
 });
-test("--prompt types the token and leaves the clipboard alone", async () => {
+test("--prompt types the token and never touches the clipboard", async () => {
   const { calls } = await scenario(undefined, ["--prompt"]);
   assert.ok(calls.includes("typed"));
-  assert.ok(!calls.includes("read") && !calls.includes("clear"));
+  assert.ok(!calls.includes("read"));
 });
 test("the default account is used without --account-id", async () => {
   const urls = [];
@@ -259,40 +255,35 @@ test("refusals name what was seen without the value", () => {
   assert.match(problem, /space, backslash, colon, dot, quote, other/);
   assert.doesNotMatch(problem, /zq/);
 });
-test("waiting for Enter needs a terminal", async () => {
+function terminal() {
   const input = new PassThrough();
-  input.isTTY = true;
-  const pending = waitForEnter("Copy", input, new PassThrough());
-  input.write("\r");
+  const output = new PassThrough();
+  input.isTTY = output.isTTY = true;
+  const raw = [];
+  input.setRawMode = (on) => raw.push(on);
+  return { input, output, raw };
+}
+test("waiting for Enter echoes nothing typed or pasted", async () => {
+  const { input, output, raw } = terminal();
+  const pending = waitForEnter("Copy", input, output);
+  input.write("\x16" + secret + "x\x7f");
+  input.write("\x7f\r");
   await pending;
+  assert.equal(String(output.read()), "Copy \n");
+  assert.deepEqual(raw, [true, false]);
+});
+test("waiting for Enter can be cancelled and needs a terminal", async () => {
+  const { input, output, raw } = terminal();
+  const pending = waitForEnter("Copy", input, output);
+  input.write(secret + "\x03");
+  await assert.rejects(pending, /Cancelled/);
+  assert.equal(String(output.read()), "Copy \n");
+  assert.deepEqual(raw, [true, false]);
   await assert.rejects(waitForEnter("Copy", new PassThrough()), /interactive/);
 });
 test("only an unconfirmed new item is removed", async () => {
   assert.ok(!(await scenario("write")).calls.includes("remove new"));
   assert.ok((await scenario("readback")).calls.includes("remove new"));
-});
-test("a clipboard value copied during verification survives", async () => {
-  let held = secret,
-    created = false;
-  const output = [];
-  const status = await login(["--live"], (line) => output.push(line), {
-    vault: async () => ({
-      absent() {},
-      create: () => ((created = true), { id: "new", confirm: () => true }),
-    }),
-    clipboard: { read: () => held, clear: () => (held = "") },
-    pause: async () => {},
-    request: async (url) => {
-      held = "something newer";
-      const result = url.endsWith("/tokens/verify")
-        ? { status: "active" }
-        : { name: staging.name, uuid: staging.uuid };
-      return { ok: true, json: async () => ({ success: true, result }) };
-    },
-  });
-  assert.equal(status, 0, output.join(" "));
-  assert.ok(created);
-  assert.equal(held, "something newer");
 });
 for (const term of ["xterm", "dumb"])
   test("Backspace removes the mistyped character, TERM=" + term, async (t) => {

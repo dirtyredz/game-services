@@ -122,7 +122,7 @@ async function takeToken(prompt, { read, clipboard, pause }, log) {
 }
 
 async function enroll({ account, prompt }, deps, log) {
-  const { vault, clipboard, request } = deps;
+  const { vault, request } = deps;
   requireSafe(/^[a-f0-9]{32}$/.test(account), "Invalid account ID");
   log("Check Agents for an existing item");
   const store = await vault(log);
@@ -145,17 +145,7 @@ async function enroll({ account, prompt }, deps, log) {
     }
     throw error;
   }
-  if (!prompt) {
-    try {
-      // Anything copied since the token was read is the owner's to keep.
-      if (clipboard.read().trim() === token) {
-        clipboard.clear();
-        log("Cleared the clipboard");
-      } else log("The clipboard changed, so it was left alone.");
-    } catch {
-      log("Stored, but could not clear the clipboard. Copy something else.");
-    }
-  }
+  log("Stored. Clear the clipboard yourself: copy something else.");
 }
 
 export async function login(
@@ -178,7 +168,7 @@ export async function login(
       log("Account-wide D1 Edit and Workers Scripts Edit only. No expiration.");
       log(templateUrl);
       log(
-        "Run with --live: refuse an existing Agents item, ask you to copy the token and press Enter, read it from the clipboard, verify it and staging D1, store the concealed credential in Agents and clear the clipboard. --prompt types it instead.",
+        "Run with --live: refuse an existing Agents item, ask you to copy the token and press Enter, read it from the clipboard, verify it and staging D1, store the concealed credential in Agents. Then copy something else to clear the clipboard yourself. --prompt types the token instead.",
       );
     } else
       await enroll(parsed, { vault, read, clipboard, request, pause }, log);

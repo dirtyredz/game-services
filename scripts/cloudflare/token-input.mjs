@@ -1,18 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { createInterface, emitKeypressEvents } from "node:readline";
+import { emitKeypressEvents } from "node:readline";
 import { requireSafe, Refusal } from "./targets.mjs";
 
-// Typed or pasted characters echo as * so the owner sees that they registered.
-// Keys are handled here, not by readline's editor, which TERM=dumb turns off.
-export async function readHidden(
-  input = process.stdin,
-  output = process.stdout,
-) {
-  requireSafe(
-    input.isTTY,
-    "Run in an interactive terminal so the token stays hidden",
-  );
-  output.write("Paste the token (shown as *), then press Enter: ");
+// Reads one line in raw mode: the terminal echoes nothing, so only the prompt
+// and one mask per character (if any) reach the screen. Keys are handled here,
+// not by readline's editor, which echoes and which TERM=dumb turns off.
+async function readKeys(input, output, { prompt, mask, cancelled }) {
+  output.write(prompt);
   let value = "",
     onKey,
     onEnd;
@@ -20,16 +14,16 @@ export async function readHidden(
   input.setRawMode?.(true);
   try {
     await new Promise((resolve, reject) => {
-      onEnd = () => reject(new Refusal("No value entered"));
+      onEnd = () => reject(new Refusal(cancelled));
       onKey = (text, key) => {
         if (key?.name === "return" || key?.name === "enter") resolve();
         else if (key?.ctrl && (key.name === "c" || key.name === "d")) onEnd();
         else if (key?.name === "backspace") {
-          if (value) output.write("\b \b");
+          if (value && mask) output.write("\b \b");
           value = value.slice(0, -1);
         } else if (text && !/\p{Cc}/u.test(text)) {
           value += text;
-          output.write("*".repeat(text.length));
+          output.write(mask.repeat(text.length));
         }
       };
       input.on("keypress", onKey);
@@ -46,21 +40,34 @@ export async function readHidden(
   }
 }
 
+// Typed or pasted characters echo as * so the owner sees that they registered.
+export async function readHidden(
+  input = process.stdin,
+  output = process.stdout,
+) {
+  requireSafe(
+    input.isTTY,
+    "Run in an interactive terminal so the token stays hidden",
+  );
+  return readKeys(input, output, {
+    prompt: "Paste the token (shown as *), then press Enter: ",
+    mask: "*",
+    cancelled: "No value entered",
+  });
+}
+
+// Shows nothing typed or pasted: the token is often on the clipboard here.
 export async function waitForEnter(
   message,
   input = process.stdin,
   output = process.stdout,
 ) {
   requireSafe(input.isTTY, "Run in an interactive terminal to press Enter");
-  const reader = createInterface({ input, output });
-  try {
-    await new Promise((resolve, reject) => {
-      reader.once("close", () => reject(new Refusal("Cancelled")));
-      reader.question(message + " ", resolve);
-    });
-  } finally {
-    reader.close();
-  }
+  await readKeys(input, output, {
+    prompt: message + " ",
+    mask: "",
+    cancelled: "Cancelled",
+  });
 }
 
 const classes = [
@@ -107,11 +114,6 @@ export function windowsClipboard(run = powershell) {
       } catch {
         throw new Refusal("Could not read the clipboard. Use --prompt.");
       }
-    },
-    clear() {
-      run(
-        "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::Clear()",
-      );
     },
   };
 }
