@@ -354,7 +354,11 @@ test("account deployments select the target audience and verify the served mode 
   assert.ok(config(live, "family", parse(args.slice(1))).includes(production));
   const db = { type: "d1", name: "DB", id: staging.uuid };
   const plain = (name, text) => ({ type: "plain_text", name, text });
-  async function release(world, change = (vars) => vars) {
+  async function release(
+    world,
+    change = (vars) => vars,
+    applied = "0010_star_sling_progress.sql",
+  ) {
     const routes = [];
     let served = [db, plain("BOARD_SHARING", "family"), plain("WORLD", "off")];
     const request = async (url, options) => {
@@ -394,7 +398,11 @@ test("account deployments select the target audience and verify the served mode 
       });
     };
     const launch = ({ dir, file }, command) => {
-      if (command[0] === "d1") return JSON.stringify([staging]);
+      if (command[1] === "list") return JSON.stringify([staging]);
+      if (command[0] === "d1")
+        return JSON.stringify([
+          { success: true, results: [{ name: applied }] },
+        ]);
       const toml = readFileSync(file, "utf8");
       assert.ok(toml.includes('GOOGLE_STAR_SLING = "' + stage + '"'));
       assert.ok(toml.includes('WORLD = "' + world + '"'));
@@ -417,6 +425,11 @@ test("account deployments select the target audience and verify the served mode 
   }
   await release("off");
   await release("on");
+  // A D1 without the progress columns passes every probe, so refuse it first.
+  await assert.rejects(
+    release("off", () => assert.fail("uploaded"), "0009_world.sql"),
+    /migration 0010/,
+  );
   for (const change of [
     (b) => b.slice(0, 2).concat(plain("WORLD", "off")),
     (b) => b.slice(0, -1),

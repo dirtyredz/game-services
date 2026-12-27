@@ -15,6 +15,7 @@ import {
   exportPath,
   inventory,
   migrate,
+  requireProgress,
   tableNames,
 } from "./data.mjs";
 import { deploy, rollback, versions, maintain } from "./deploy.mjs";
@@ -146,8 +147,10 @@ export async function run(
       backup(plan.output, (file) =>
         remote(["d1", "export", target.name, "--remote", "--output=" + file]),
       );
-    if (verb === "deploy")
+    if (verb === "deploy") {
+      if (plan.accounts === "star-sling") requireProgress(rows);
       await deploy(plan, work, (args) => launch(work, args), api, request);
+    }
     if (verb === "moderate") return runModeration(plan.args, rows);
     if (verb === "inventory") return inventory(tableNames(rows), rows);
     if (verb === "maintenance") await maintain(target, api, request);
