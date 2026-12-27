@@ -5,7 +5,7 @@
     "tests/worker/*.test.ts",
     "tests/worker/accounts/*.test.ts",
     "tests/cloudflare/*.test.mjs",
-    "scripts/cloudflare/{run,rehearse}.mjs"
+    "scripts/cloudflare/{run,login,rehearse}.mjs"
   ],
   "project": ["{src,tests}/worker/**/*.ts", "{scripts,tests}/cloudflare/*.mjs"]
 }

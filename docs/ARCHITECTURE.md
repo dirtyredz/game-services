@@ -35,4 +35,4 @@ Operators review `world_reports` against `world_entries` by game and target prof
 
 `wrangler.toml` keeps `BOARD_SHARING` and `WORLD` off. Its `[env.staging]` block names the `game-services-staging` Worker and D1 on workers.dev. The Cloudflare runner builds previews from committed Worker and SQL blobs. Its CLI has no remote transport or enrollment authority.
 
-Cloudflare token enrollment follows in a separate change.
+The separate [owner enrollment command](../README.md#one-time-enrollment) accepts a dashboard-issued account token. It verifies the supplied account ID against the pinned staging D1 name and UUID, without querying Workers or listing databases. It creates one concealed credential in Agents and checks uniqueness. No account ID is persisted by enrollment.
