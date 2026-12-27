@@ -84,8 +84,7 @@ export async function run(
 ) {
   const plan = parse(argv);
   const { target, verb, sharing, execute } = plan;
-  const key =
-    target === staging ? "GAME_SERVICES_CF_TOKEN" : "STAR_SLING_CF_TOKEN";
+  const key = "GAME_SERVICES_CF_TOKEN";
   return workspace(plan, async (work) => {
     const label = [
       target.name,
