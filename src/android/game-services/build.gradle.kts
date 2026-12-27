@@ -19,6 +19,8 @@ kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
         allWarningsAsErrors.set(true)
+        // Unused variables are only reported with the extra warnings.
+        extraWarnings.set(true)
     }
 }
 
