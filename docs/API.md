@@ -50,6 +50,16 @@ All these routes require a session. Ask which local players to attach. Never upl
 
 Player data requires integer `rules:1` and `best`. Star Sling accepts 0–9999 and derives `progress` as floor(best / 30) + 1. Keep any excess locally. The provisional Math Hyperdrive practice adapter accepts 0–6 and requires nonnegative safe integer `progress`. Both preserve compatible maxima. These are personal saves only.
 
+Star Sling adds five optional fields to preview, attach and save. GET profiles and preview's `current` include all five on each Star Sling profile. Preview also returns the proposed merged fields alongside `best` and `progress`. Omit unchanged fields. Explicit null is invalid on input for these five fields.
+
+| Field                                | JSON input                  | Merge and restore                                                                                                               |
+| ------------------------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `reachedLevel`                       | Integer 1-334               | Maximum acknowledged clear-based level, initially 1. Use the greater of this and score-derived `progress` for personal unlocks. |
+| `ownedIds`                           | Array of item ID strings    | Union per profile, initially empty. Duplicates collapse. Keep unknown IDs. An empty array removes nothing.                      |
+| `background`, `launcher`, `balloons` | One item ID string per slot | Last accepted write supplying that slot wins. Restore returns null until selected.                                              |
+
+Item IDs are case-sensitive, 1-64 ASCII characters matching `[A-Za-z0-9_.:-]+`. The game interprets the catalog. The entire request must fit 8,192 UTF-8 bytes (413). Send just newly acquired IDs if needed. The merged compact JSON array of IDs is limited to 8,192 bytes per profile. Overflow or invalid fields return 422 without a partial write. After a 409 revision conflict, reload and preview before retrying. Keep typed device labels local and omit `name` for Star Sling protected players.
+
 Optional `picture` is 0–17 or null. Optional `name` is up to 24 NFC letters with internal apostrophes or hyphens, or null. Omit typed names entirely under 13. Omission preserves the field on edit. Null clears it.
 
 Generate a unique `operation` per change, 1–64 ASCII letters, digits, underscores or hyphens. Mark it pending locally until receiving `{operation,profile,revision,saved}`. Retry the same payload and operation after a lost response to get the original receipt. Reusing an operation for different data returns 409. Save receipts last 30 days; a later retry of an applied save returns 409, so reload and preview. Attach receipts last as long as the profile. Show the last acknowledged time separately from unsent progress and local-only history.

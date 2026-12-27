@@ -124,6 +124,12 @@ progress in game storage. Star Sling caps uploads at 9999. Math requires best 0â
 and a nonnegative safe integer `progress`. With `PlayerSave`, omitted name and picture
 preserve existing values. Use `clearName` or `clearPicture` to erase. Under 13 omits names.
 
+Pass Star Sling's `reachedLevel`, `ownedIds`, `background`, `launcher` and `balloons` by name.
+Leave typed labels on the device. Queue changes even when best is unchanged.
+Read the saved fields from `Profile` or `preview.current` and preserve unknown IDs.
+See [API limits and merge rules](API.md). Import `com.dirtyredz.gameservices.sharing.credential`
+to share the installation registration lock with Family.
+
 ```kotlin
 val change = PlayerSave(best = earnedBest, picture = selectedPicture)
 val preview = signedIn.preview(change) // Pass a profile ID for an edit
