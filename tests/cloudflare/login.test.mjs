@@ -200,6 +200,7 @@ test("a good token is probed, stored once and limits are stated", async () => {
     "/d1/database/" + staging.uuid,
     "check",
     "write",
+    "read",
     "clear",
   ]);
   assert.match(output, /a token of 45 characters ending in \u2026ssss/);

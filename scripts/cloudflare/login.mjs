@@ -148,7 +148,7 @@ async function enroll({ account, prompt }, deps, log) {
   if (!prompt) {
     try {
       // Anything copied since the token was read is the owner's to keep.
-      if (clipboard.read() === token) {
+      if (clipboard.read().trim() === token) {
         clipboard.clear();
         log("Cleared the clipboard");
       } else log("The clipboard changed, so it was left alone.");

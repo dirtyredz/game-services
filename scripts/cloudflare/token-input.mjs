@@ -2,8 +2,6 @@ import { execFileSync } from "node:child_process";
 import { createInterface, emitKeypressEvents } from "node:readline";
 import { requireSafe, Refusal } from "./targets.mjs";
 
-const controls = /\p{Cc}/gu;
-
 // Typed or pasted characters echo as * so the owner sees that they registered.
 // Keys are handled here, not by readline's editor, which TERM=dumb turns off.
 export async function readHidden(
