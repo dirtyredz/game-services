@@ -25,6 +25,72 @@ import {
 } from "../../scripts/cloudflare/targets.mjs";
 
 const ref = commit().slice(0, 7);
+test("World review pins one D1 batch and rejects partial results", async () => {
+  const profile = "12345678-1234-1234-1234-123456789abc";
+  const alias = "Amber Comet 007";
+  const entry = ["star-sling", profile, alias];
+  for (const args of [
+    ["reports", "extra"],
+    ["reset", profile, alias],
+    ["remove", ...entry, "--live", "--live"],
+    ["remove", "star-sling", "bad", alias],
+    ["reset", "star-sling", profile, alias + "'"],
+    ["delete", ...entry],
+  ])
+    assert.throws(() => parse(["world", ...args]));
+  for (const args of [["reports"], ["reset", ...entry], ["remove", ...entry]])
+    assert.ok(
+      (await run(["world", ...args])).startsWith(
+        "Dry run: star-sling world " + args.join(" "),
+      ),
+    );
+
+  let calls = 0;
+  const execute = (...args) =>
+    run(["staging", "world", ...args, "--live"], {
+      env: { GAME_SERVICES_CF_TOKEN: "fixture" },
+      launch: (_, command) => {
+        assert.deepEqual(command, ["d1", "list", "--json"]);
+        return JSON.stringify([live, staging]);
+      },
+      request: async (url, options) => {
+        calls++;
+        assert.equal(
+          url,
+          `https://api.cloudflare.com/client/v4/accounts/${account}/d1/database/${staging.uuid}/query`,
+        );
+        assert.equal(options.method, "POST");
+        assert.equal(options.headers.Authorization, "Bearer fixture");
+        const { batch } = JSON.parse(options.body);
+        if (args[0] === "reports")
+          return Response.json({
+            success: true,
+            result: [
+              {
+                success: true,
+                results: [{ alias, reporter: "secret", name: "private" }],
+              },
+            ],
+          });
+        assert.deepEqual(batch[0].params, ["star-sling", ...entry]);
+        for (const { sql } of batch)
+          for (const value of entry) assert.ok(!sql.includes(value));
+        const result = batch.map(() => ({
+          success: true,
+          results: [],
+          meta: { changes: 1 },
+        }));
+        if (args[0] === "reset") result[0].success = false;
+        else result.pop();
+        return Response.json({ success: true, result });
+      },
+    });
+  assert.deepEqual(JSON.parse(await execute("reports")), [{ alias }]);
+  for (const action of ["reset", "remove"])
+    await assert.rejects(execute(action, ...entry), /Invalid World batch/);
+  assert.equal(calls, 3);
+});
+
 test("closed grammar and offline previews", async () => {
   for (const input of [
     "inventory",
