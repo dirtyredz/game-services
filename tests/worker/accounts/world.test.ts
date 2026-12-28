@@ -6,20 +6,20 @@ import { choice, ranked } from "./worldFixture.ts";
 test("default off, sign-in, device age, permission and independent game enrollment", async (t) => {
   const { create, config, call, env } = await setup(t);
   const { key } = await create();
-  await call("world/preview", {}, 503);
+  await call("world/status", {}, 503);
   config.WORLD = "on";
-  await call("world/preview", {}, 401, "");
+  await call("world/status", {}, 401, "");
   for (const consent of [
     { ...adult, world: false },
     { ...adult, age: "under13" },
   ]) {
     await call("eligibility", consent);
     await call("auth/recover", { key });
-    await call("world/preview", {}, 403);
+    await call("world/status", {}, 403);
     await call("world/standings", {}, 403);
   }
   await call("eligibility", { ...adult, age: "unknown" });
-  await call("world/preview", {}, 403);
+  await call("world/status", {}, 403);
   const math = await install(env.DB, "math-hyperdrive");
   math.config.WORLD = "on";
   await math.call("eligibility", adult);
@@ -27,17 +27,16 @@ test("default off, sign-in, device age, permission and independent game enrollme
   await math.call("world/attempt", {}, 403);
 });
 
-test("preview and explicit teen enrollment use only unique word IDs and approved pictures", async (t) => {
+test("teen enrollment generates a stable alias and bounds collision retries", async (t) => {
   const { create, config, call, env } = await setup(t);
   config.WORLD = "on";
   const { key } = await create();
   await call("eligibility", { ...adult, age: "13-17" });
   await call("auth/recover", { key });
   const { profile } = await call("profiles/attach", player);
-  const random = await call("world/preview");
-  assert.equal((await call("world/preview", random.choice)).alias, random.alias);
+  const random = t.mock.method(Math, "random", () => 0);
   await call("world/standings", { profile }, 403);
-  await call("world/preview", { name: "private" }, 422);
+  await call("world/enroll", { profile, ...choice, picture: 17 }, 409);
   for (const invalid of [
     { picture: 18 },
     { color: -1 },
@@ -48,17 +47,23 @@ test("preview and explicit teen enrollment use only unique word IDs and approved
   ]) {
     await call("world/enroll", { profile, ...choice, ...invalid }, 422);
   }
-  assert.equal((await call("world/enroll", { profile, ...choice })).alias, "Amber Comet 007");
+  assert.equal((await call("world/enroll", { profile, ...choice })).alias, "Amber Comet 000");
   assert.deepEqual(await call("world/standings", { profile }), {
     top: [],
     own: null,
   });
+  assert.equal((await call("world/enroll", { profile, ...choice })).alias, "Amber Comet 000");
   const second = await install(env.DB);
   second.config.WORLD = "on";
   await second.create();
   await second.call("world/status", { profile }, 404);
   const other = await second.call("profiles/attach", player);
-  await second.call("world/enroll", { profile: other.profile, ...choice }, 409);
+  const request = { profile: other.profile, ...choice };
+  await second.call("world/enroll", request, 409);
+  assert.equal((await second.call("world/status", request)).alias, null);
+  let draws = 0;
+  random.mock.mockImplementation(() => (draws++ < 3 ? 0 : 0.5));
+  assert.equal((await second.call("world/enroll", request)).alias, "Mint Pulsar 500");
 });
 
 const routes = {
@@ -77,7 +82,6 @@ for (const [scope, route] of Object.entries(routes)) {
     await other.call("world/enroll", {
       ...choice,
       profile: reporter,
-      color: 1,
     });
     await other.call("world/report", {
       profile: reporter,
@@ -86,7 +90,7 @@ for (const [scope, route] of Object.entries(routes)) {
     });
     const block = sql.prepare("INSERT INTO world_blocks VALUES('star-sling',?,?)");
     block.run(profile, reporter);
-    block.run(reporter, profile);
+    await other.call("world/block", { profile: reporter, target: alias });
     sql.prepare("UPDATE profiles SET owned_ids=? WHERE id=?").run('[ "ice" ]', profile);
     config.WORLD = "off";
     await call("world/standings", { profile }, 503);
@@ -104,3 +108,21 @@ for (const [scope, route] of Object.entries(routes)) {
       assert.equal(sql.prepare("SELECT count(*) n FROM " + table).get()?.n, 0);
   });
 }
+
+test("only acknowledged pictures follow an enrolled profile without another score", async (t) => {
+  const { call, profile, run, alias } = await ranked(t);
+  await call("world/submit", await run());
+  const edit = { ...player, profile, revision: 1, operation: "edit", picture: 0 };
+  await call("saves", edit);
+  assert.deepEqual((await call("world/standings", { profile })).top, [
+    { alias, picture: 0, best: 30, rank: 1 },
+  ]);
+  await call("saves", { ...edit, operation: "stale", picture: 5 }, 409);
+  await call("saves", { ...edit, operation: "clear", revision: 2, picture: null }, 409);
+  await call("world/enroll", { profile, ...choice }, 409);
+  await call("world/enroll", { profile, ...choice, picture: 0 }, 409);
+  assert.deepEqual(await call("world/enroll", { profile, optIn: true, picture: 0, revision: 2 }), {
+    alias,
+    picture: 0,
+  });
+});

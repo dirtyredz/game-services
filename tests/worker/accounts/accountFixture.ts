@@ -15,7 +15,6 @@ export const player = {
 type Payload = Record<string, unknown>;
 type Reply = {
   alias: string;
-  choice: Payload;
   maxStart: number;
   attempt: string;
   top: { alias: string; best: number; rank: number; picture: number }[];

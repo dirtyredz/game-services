@@ -2,10 +2,8 @@ import type test from "node:test";
 import { player, setup } from "./accountFixture.ts";
 
 export const choice = {
-  color: 0,
-  object: 0,
-  number: 7,
-  picture: 17,
+  revision: 1,
+  picture: player.picture,
   optIn: true,
 };
 export async function ranked(t: test.TestContext) {

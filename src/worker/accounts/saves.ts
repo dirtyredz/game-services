@@ -198,6 +198,20 @@ export async function save(ctx: Session, body: Body, mode: "attach" | "preview" 
       ...active(ctx),
       write,
       ...check(ctx, "SELECT 1 WHERE changes()=1"),
+      ...(existing && picture !== undefined
+        ? picture === null
+          ? check(
+              ctx,
+              "SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM world_entries WHERE game=? AND profile=? AND alias IS NOT NULL)",
+              game,
+              id,
+            )
+          : [
+              db
+                .prepare("UPDATE world_entries SET picture=? WHERE game=? AND profile=?")
+                .bind(picture, game, id),
+            ]
+        : []),
       db
         .prepare(
           "INSERT INTO acknowledgements(game,account,profile,operation,digest,revision,saved) VALUES(?,?,?,?,?,?,?)",

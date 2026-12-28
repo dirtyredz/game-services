@@ -9,7 +9,7 @@ test("indexed top 100, stable ties across the cutoff and exact own competition r
   assert.deepEqual((await call("world/standings", { profile })).own, {
     alias,
     best: 0,
-    picture: 17,
+    picture: choice.picture,
     rank: 1,
   });
   for (let i = 0; i < 105; i++) {
@@ -49,6 +49,19 @@ test("indexed top 100, stable ties across the cutoff and exact own competition r
   const tied = await call("world/standings", { profile });
   assert.equal(tied.own?.rank, 100);
   assert.deepEqual(tied.top, result.top);
+  await call("world/block", { profile, target: alias }, 422);
+  await call("world/block", { profile, target: "A104" }, 409);
+  await call("world/block", { profile, target: "p0" }, 409);
+  const block = { profile, target: "A000" };
+  assert.deepEqual(await call("world/block", block), { blocked: true });
+  await call("world/block", block);
+  const filtered = await call("world/standings", { profile });
+  assert.deepEqual(filtered.top, tied.top.slice(1));
+  assert.deepEqual(filtered.own, tied.own);
+  assert.deepEqual((await call("world/standings", { profile: "p1" })).top, tied.top);
+  await call("world/block", { profile: "p0", target: alias });
+  await call("world/withdraw", { profile });
+  assert.deepEqual(sql.prepare("SELECT * FROM world_blocks").all(), []);
   for (const query of [leaders, own]) {
     const plan = sql
       .prepare("EXPLAIN QUERY PLAN " + query)
