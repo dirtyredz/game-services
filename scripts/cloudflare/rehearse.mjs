@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual } from "node:util";
 import {
   snapshot,
+  familyProgress,
   history,
   details,
   migrations,
@@ -32,7 +33,8 @@ function simulate(exported, apply, isStaging) {
           .sort(),
       );
     const original = todo.every(
-      (name) => name === "0011_world_receipt_level.sql",
+      (name) =>
+        name === "0011_world_receipt_level.sql" || name === familyProgress,
     )
       ? records()
       : null;
@@ -50,6 +52,13 @@ function simulate(exported, apply, isStaging) {
     query(
       "SELECT reached_level,owned_ids,background,launcher,balloons FROM profiles LIMIT 0",
     );
+    if (todo.includes(familyProgress)) {
+      requireSafe(
+        after.tables.family_progress.rows === 0,
+        "Expected empty Family progress",
+      );
+      before.tables.family_progress = after.tables.family_progress;
+    }
     requireSafe(
       isDeepStrictEqual(before.tables, after.tables),
       "Family inventory changed during migration",

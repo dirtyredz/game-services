@@ -1,6 +1,6 @@
 import { namedBody, publish, type Member } from "./names.ts";
-import { scoreSource, scoreUpsert } from "./scoreStore.ts";
-import { memberSql } from "./boards.ts";
+import { scoreUpsert } from "./scoreStore.ts";
+import { legacy } from "./standings.ts";
 import { validCarried, validTotal } from "./starSlingRules.ts";
 // v0.1.1 posts unversioned scores after a full flight.
 function minimumMsV011(score: number) {
@@ -71,10 +71,6 @@ export async function submission(request: Request) {
 
 type Score = { name: string; score: number };
 
-function legacy(row: Score) {
-  return { name: row.name, score: Math.min(row.score, 30) };
-}
-
 export async function submit(
   db: D1Database,
   member: Member,
@@ -97,39 +93,4 @@ export async function submit(
     upsert,
   );
   return typeof row === "number" || totals ? row : legacy(row);
-}
-
-export async function standings(
-  db: D1Database,
-  { id, board }: Member,
-  totals: boolean,
-  includeRoster: boolean,
-) {
-  const source = scoreSource(board);
-  const unscored = includeRoster
-    ? ` UNION ALL
- SELECT canonical,name,NULL AS score FROM family_names WHERE board=?
- AND canonical NOT IN (SELECT canonical FROM ${source})`
-    : "";
-  const { results } = await db
-    .prepare(
-      `SELECT s.name,s.score,COALESCE(p.extra_id, p.picture_id) AS pictureId
- FROM (SELECT canonical,name,score FROM ${source}${unscored}) s LEFT JOIN player_pictures p
- ON p.board=? AND p.canonical=s.canonical
- WHERE EXISTS (${memberSql})
- ORDER BY s.score DESC,s.canonical ASC`,
-    )
-    .bind(...(includeRoster ? [board] : []), board, id, board)
-    .all<{ name: string; score: number | null; pictureId: number | null }>();
-  const scores = [];
-  const roster = [];
-  for (const { name, score, pictureId } of results) {
-    if (score === null) {
-      roster.push(pictureId === null ? { name } : { name, pictureId });
-    } else {
-      const row = totals ? { name, score } : legacy({ name, score });
-      scores.push(pictureId === null ? row : { ...row, pictureId });
-    }
-  }
-  return includeRoster ? { scores, roster } : { scores };
 }

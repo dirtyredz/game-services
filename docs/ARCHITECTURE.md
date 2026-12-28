@@ -11,6 +11,10 @@ the union of earned scores and unplayed roster names. See [Android adoption](ADO
 The Worker reads earned scores and unplayed names in one query. The deployed entry admits Star Sling only. Tests compose a separate Worker for Math Hyperdrive. Account routes, support and scheduled account expiry share one gate requiring `ACCOUNTS=star-sling` and a valid World setting. World admission follows session authentication. Switching World off leaves account recovery, deletion and expiry available.
 The Worker registers devices at `/v1/devices`. It authenticates `/v2` requests against D1 and derives board membership from the device. The board handlers manage invitations, terms and membership. Scores, pictures and moderation use that board context. The scheduled handler expires invitations and rate limits.
 
+Migration 0012 stores Family progress by board and canonical name, separate from account saves. A single D1 batch rechecks live membership, terms, tombstones and a score or roster entry. The upsert combines the maximum level and distinct Store IDs in SQL and returns the saved row. It consumes no roster slot. The combined standings query joins progress only for members with current terms requesting both totals and roster.
+
+Member and operator removal clear progress with the tombstone. Account erasure clears only keys linked through `profile_entries` before deleting those links. Leaving or revoking access preserves the shared collection.
+
 Migration 0008 adds game-bound installation consent, shared credentials and explicit per-game enrollments. The account's game records its origin. Session, profile and receipt queries use the enrollment. Existing device hashes remain Star Sling credentials. Math Hyperdrive hashes include a game prefix.
 
 Android's AccountClient serializes session changes and requests. Each AccountSession

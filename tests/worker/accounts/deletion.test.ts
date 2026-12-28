@@ -51,7 +51,20 @@ test("deleting creator keeps the board and unrelated members, erases explicitly 
   const { profile } = await call("profiles/attach", player);
   await call("profiles/publish", { profile });
   sql.exec("INSERT INTO board_scores VALUES(4,'comet','Comet',65)");
+  sql.exec(
+    "INSERT INTO family_progress VALUES(4,'comet',3,'[]'),(4,'orbit',5,'[]'),(0,'comet',8,'[]')",
+  );
   await call("accounts/delete", { confirm: "account" });
+  assert.deepEqual(
+    sql
+      .prepare("SELECT board,canonical FROM family_progress ORDER BY board")
+      .all()
+      .map((r) => [r.board, r.canonical]),
+    [
+      [0, "comet"],
+      [4, "orbit"],
+    ],
+  );
   assert.equal(sql.prepare("SELECT owner_device FROM boards WHERE id=4").get()?.owner_device, null);
   assert.equal(
     sql.prepare("SELECT count(*) n FROM board_members WHERE board=4 AND device_id=1").get()?.n,

@@ -235,7 +235,7 @@ test("F2 snapshot is isolated, concurrent and disposable", async () => {
   });
   assert.ok(!existsSync(dir));
 });
-test("staging deploy verifies bindings, sharing, schedule and 401 without migrations", async () => {
+test("staging deploy verifies bindings, sharing, schedule and 401 only after Family migration", async () => {
   const calls = [];
   const request = async (url, options) => {
     calls.push(url);
@@ -274,7 +274,10 @@ test("staging deploy verifies bindings, sharing, schedule and 401 without migrat
       },
     });
   };
+  let applied = [];
   const launch = ({ dir }, args, token) => {
+    if (args[1] === "execute")
+      return JSON.stringify([{ success: true, results: applied }]);
     if (args[0] === "d1") {
       assert.deepEqual(args, ["d1", "list", "--json"]);
       return JSON.stringify([staging]);
@@ -284,11 +287,16 @@ test("staging deploy verifies bindings, sharing, schedule and 401 without migrat
     mkdirSync(join(dir, "bundle"));
     writeFileSync(join(dir, "bundle/index.js"), "fake");
   };
-  await run(`staging deploy --ref ${ref} --sharing family --live`.split(" "), {
-    request,
-    launch,
-    env: { GAME_SERVICES_CF_TOKEN: "fake" },
-  });
+  const release = () =>
+    run(`staging deploy --ref ${ref} --sharing family --live`.split(" "), {
+      request,
+      launch,
+      env: { GAME_SERVICES_CF_TOKEN: "fake" },
+    });
+  await assert.rejects(release(), /migration 0012/);
+  assert.deepEqual(calls, []);
+  applied = [{ name: "0012_family_progress.sql" }];
+  await release();
   assert.ok(calls.some((url) => url.endsWith("/versions")));
 });
 
@@ -428,7 +436,11 @@ test("account deployments select the target audience and verify the served mode 
   async function release(
     world,
     change = (vars) => vars,
-    applied = ["0010_star_sling_progress.sql", "0011_world_receipt_level.sql"],
+    applied = [
+      "0010_star_sling_progress.sql",
+      "0011_world_receipt_level.sql",
+      "0012_family_progress.sql",
+    ],
   ) {
     const routes = [];
     let served = [db, plain("BOARD_SHARING", "family"), plain("WORLD", "off")];
@@ -495,6 +507,11 @@ test("account deployments select the target audience and verify the served mode 
     ]);
   }
   const accountsOnly = ["0010_star_sling_progress.sql"];
+  await assert.rejects(
+    release("off", undefined, accountsOnly),
+    /migration 0012/,
+  );
+  accountsOnly.push("0012_family_progress.sql");
   await release("off", undefined, accountsOnly);
   await assert.rejects(
     release("on", () => assert.fail("uploaded"), accountsOnly),

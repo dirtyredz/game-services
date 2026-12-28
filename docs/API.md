@@ -5,7 +5,16 @@
 POST `/v1/devices` with no body and an omitted or Star Sling game header (`X-Game-Id: star-sling`). Use the returned bearer on v2. Other games cannot register.
 
 - POST `/v2/board/name` with JSON `{name}` only. Members need current terms even on board 0. Use 2-12 Latin letters after trimming and NFC normalization. Repeats return `{added:true}` without replacing spelling. Removed names return 410 and a new name beyond 32 distinct score, picture and roster keys returns 409.
-- GET `/v2/scores?totals=1&roster=1` returns `{scores,roster}`. Each unplayed roster entry has a name and optional pictureId. Earned zeroes stay in scores. Without both flags the response has only scores.
+- GET `/v2/scores?totals=1&roster=1` returns `{scores,roster}`. Each unplayed roster entry has a name and optional pictureId. Earned zeroes stay in scores. Members who have accepted current terms receive `reachedLevel` and `ownedIds` on both kinds of row, defaulting to 1 and `[]`. Legacy board 0 members without current terms keep the old rows. Without both flags the response has only scores and omits progress. Score acknowledgements are unchanged.
+
+### Family progress
+
+PUT `/v2/progress` with the installation bearer and exactly `{name, reachedLevel, ownedIds}` as `application/json` (at most 1,024 UTF-8 bytes). Membership selects the board. Current terms are required even on board 0. The shared limits are 40 requests per device and 120 per IP each minute.
+
+- Use an existing scored or roster name. Family name trimming and NFC normalization apply. Picture-only entries do not qualify.
+- Send an integer level from 1 through 334 and an array of 0-18 case-sensitive Star Sling Store IDs, counting duplicates before deduplication. The [allowlist](../src/worker/familyProgress.ts) includes all three starters. Keep equipment choices local.
+- A 200 reply has the same three fields with the normalized name, highest reached level and sorted, distinct union of IDs. Retrying a lower level or smaller collection preserves progress.
+- Errors use no-store JSON `{error: status}`. Expect 400 for malformed or extra fields, 401 for an unknown bearer, 403 for access, terms or a board query selector, 405 for the wrong method, 409 for a missing destination, 410 for a removed name, 413 for size, 415 for media type, 422 for invalid names, levels or catalogue data, 429 for throttling and 503 for unavailability.
 
 ## Account, recovery and World
 

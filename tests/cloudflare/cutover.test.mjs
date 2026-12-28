@@ -148,7 +148,7 @@ const populated = `
 test("only staging mode rehearses the staging migration order", () => {
   const order = [...names.slice(0, 7), names[8], names[9], names[7], names[10]];
   const before = fixture(order) + populated;
-  const after = before + apply(names[11]);
+  const after = before + names.slice(11).map(apply).join("");
   assert.match(
     rehearse(before, after, true),
     /Pending: 0011_world_receipt_level.sql/,
@@ -162,7 +162,7 @@ test("only staging mode rehearses the staging migration order", () => {
 
 test("0011 preserves private saves and World receipts across exports", () => {
   const before = fixture(names.slice(0, 11)) + populated;
-  const after = before + apply(names[11]);
+  const after = before + names.slice(11).map(apply).join("");
   const result = rehearse(before, after);
   assert.match(result, /Pending: 0011_world_receipt_level.sql/);
   assert.doesNotMatch(result, /secret/);
@@ -178,6 +178,27 @@ test("0011 preserves private saves and World receipts across exports", () => {
         after + "ALTER TABLE world_attempts DROP COLUMN accepted_saved_level",
       ),
     /accepted_saved_level/,
+  );
+});
+
+test("0012 adds only empty progress and protects it on subsequent rehearsals", () => {
+  const before = fixture(names.slice(0, 11)) + populated + apply(names[11]);
+  const after = before + apply("0012_family_progress.sql");
+  assert.match(rehearse(before, after), /Pending: 0012_family_progress.sql/);
+  assert.throws(
+    () => rehearse(after + "DROP TABLE family_progress"),
+    /history mismatch/,
+  );
+  assert.throws(
+    () => rehearse(after + "ALTER TABLE family_progress ADD COLUMN extra TEXT"),
+    /schema/,
+  );
+  const saved = after + "INSERT INTO family_progress VALUES(0,'fox',3,'[]');";
+  assert.throws(() => rehearse(before, saved), /differ/);
+  assert.match(rehearse(saved, saved), /family_progress: 1 rows/);
+  assert.throws(
+    () => rehearse(saved, saved + "UPDATE family_progress SET reached_level=4"),
+    /differ/,
   );
 });
 

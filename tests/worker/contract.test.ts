@@ -437,8 +437,11 @@ test("moderation remove deletes only that name's score and picture", async (t) =
   sql.exec(
     "INSERT INTO player_pictures(board,canonical,picture_id) VALUES (0,'ava',1),(0,'kim',2)",
   );
+  sql.exec(
+    "INSERT INTO family_progress VALUES(0,'ava',4,'[]'),(0,'kim',6,'[]')",
+  );
   sql.exec(moderation("remove", "0", "617661"));
-  for (const table of ["shot_scores", "player_pictures"])
+  for (const table of ["shot_scores", "player_pictures", "family_progress"])
     assert.deepEqual(
       sql
         .prepare("SELECT canonical FROM " + table)

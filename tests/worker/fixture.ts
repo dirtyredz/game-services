@@ -88,6 +88,7 @@ export async function fixture(
   sql.exec(beforeBoards);
   sql.exec(boards);
   sql.exec(readFileSync("db/migrations/0007_family_names.sql", "utf8"));
+  sql.exec(readFileSync("db/migrations/0012_family_progress.sql", "utf8"));
   const post = (name: unknown, score: unknown, durationMs: unknown = 2000000) =>
     send("POST", JSON.stringify({ name, score, durationMs }));
   return { sql, env, send, post, register, token };

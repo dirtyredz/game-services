@@ -4,7 +4,9 @@ import { moderate } from "./moderation.ts";
 import { access, expire } from "./access.ts";
 import { expireLimits } from "./rateLimits.ts";
 import { putPicture } from "./pictures.ts";
-import { shots, submission, submit, standings } from "./scores.ts";
+import { shots, submission, submit } from "./scores.ts";
+import { standings } from "./standings.ts";
+import { putProgress } from "./familyProgress.ts";
 
 import { accounts, expireAccounts } from "./accounts/accounts.ts";
 import { gameId, type Game } from "./accounts/eligibility.ts";
@@ -83,6 +85,7 @@ async function handle(
     const setup = path === "/v2/board/name";
     const moderation =
       path === "/v2/board/report" || path === "/v2/board/remove";
+    const progress = path === "/v2/progress";
     const picture = path === "/v2/picture";
     if (
       !boardPaths.includes(path) &&
@@ -90,6 +93,7 @@ async function handle(
       !setup &&
       !register &&
       !picture &&
+      !progress &&
       path !== shots.path
     )
       return reply(404);
@@ -123,11 +127,12 @@ async function handle(
       );
     if (
       result.board === null ||
-      ((result.board !== 0 || moderation || setup) &&
+      ((result.board !== 0 || moderation || setup || progress) &&
         result.terms !== termsVersion)
     )
       return reply(403);
     const member = { id: result.id, board: result.board };
+    if (progress) return respond(await putProgress(env.DB, member, request));
     if (setup) return respond(await addName(env.DB, member, request));
     if (moderation)
       return respond(
@@ -146,6 +151,7 @@ async function handle(
           member,
           totals,
           totals && url.searchParams.get("roster") === "1",
+          result.terms === termsVersion,
         ),
       );
     if (request.method !== "POST") return reply(405);
