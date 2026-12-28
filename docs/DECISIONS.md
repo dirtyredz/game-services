@@ -42,3 +42,7 @@ The alias is derived from the profile ID. Derivation alone cannot guarantee the 
 ## No parent rename and no name reroll (owner, 2026-12-28)
 
 Build nothing for "parents change names" (Mailbox `starsling-parent-rename-meaning-1228`): no parent rename and no "another random name" button. Public World names stay automatic and under-13s have none. Kids' names are visible only on family boards. There, a name changes only by removing and adding it again, which loses the score history.
+
+## Family progress sync (dk-1e539238)
+
+Family members share reached levels and Store ownership by board and player name, while equipment selection stays on each phone. See [Family progress sync](plans/game-services-family-progress.md).

@@ -15,6 +15,7 @@ import {
   backup,
   inventory,
   pending,
+  migrations,
   bookmark,
   exportPath,
 } from "../../scripts/cloudflare/deployment/data.mjs";
@@ -122,13 +123,14 @@ test("operator removes a player with and without the progress table", () => {
         db.exec(sql);
         return [];
       });
-    for (const name of readdirSync("db/migrations").sort()) {
+    const files = migrations(root);
+    for (const name of Object.keys(files).sort()) {
       if (name.startsWith("0012")) {
         db.exec("INSERT INTO family_names VALUES(0,'ava','Ava')");
         remove();
         assert.equal(db.prepare("SELECT * FROM family_names").get(), undefined);
       }
-      db.exec(readFileSync(join("db/migrations", name), "utf8"));
+      db.exec(String(files[name]));
     }
     db.exec(
       "DELETE FROM removed_names; INSERT INTO family_names VALUES(0,'ava','Ava'); INSERT INTO family_progress VALUES(0,'ava',3,'[]')",
