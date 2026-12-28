@@ -27,6 +27,34 @@ test("default off, sign-in, device age, permission and independent game enrollme
   await math.call("world/attempt", {}, 403);
 });
 
+for (const [restriction, consent] of [
+  ["under13", { ...adult, age: "under13" }],
+  ["without permission", { ...adult, world: false }],
+  ["off", adult],
+] as const) {
+  test("picture edits stay private when World is " + restriction, async (t) => {
+    const { call, config, env, profile, key, run, alias } = await ranked(t);
+    await call("world/submit", await run());
+    const other = await install(env.DB);
+    other.config.WORLD = "on";
+    await other.create();
+    const viewer = (await other.call("profiles/attach", player)).profile;
+    await other.call("world/enroll", { profile: viewer, ...choice });
+
+    if (restriction === "off") config.WORLD = "off";
+    await call("eligibility", consent);
+    await call("auth/recover", { key });
+    await call("saves", { profile, revision: 1, operation: "edit", picture: 0, best: 61, rules: 1 });
+    await call("auth/sign-out");
+    await call("auth/recover", { key });
+    assert.equal((await call("profiles")).profiles[0].picture, 0);
+    config.WORLD = "on";
+    assert.deepEqual((await other.call("world/standings", { profile: viewer })).top, [
+      { alias, picture: choice.picture, best: 30, rank: 1 },
+    ]);
+  });
+}
+
 test("teen enrollment generates a stable alias and bounds collision retries", async (t) => {
   const { create, config, call, env } = await setup(t);
   config.WORLD = "on";

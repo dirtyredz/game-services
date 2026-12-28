@@ -7,7 +7,6 @@ import { standings } from "./ranking.ts";
 export type Entry = { profile: string; best: number | null; guard: D1PreparedStatement[] };
 
 export async function world(ctx: Session, path: string, body: Body) {
-  if (!ctx.world || ctx.game !== "star-sling") return 403;
   const { db, game, account } = ctx;
   const { profile, picture, revision } = body;
   if (typeof profile !== "string") return 400;

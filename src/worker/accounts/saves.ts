@@ -85,7 +85,12 @@ async function receipt(ctx: Session, operation: string, digest: string) {
       : 409;
 }
 
-export async function save(ctx: Session, body: Body, mode: "attach" | "preview" | "save") {
+export async function save(
+  ctx: Session,
+  body: Body,
+  mode: "attach" | "preview" | "save",
+  worldAdmitted = false,
+) {
   const { db, game, account, now } = ctx;
   const { operation, profile, picture, name, revision } = body;
   const input = progress(game, body);
@@ -198,7 +203,7 @@ export async function save(ctx: Session, body: Body, mode: "attach" | "preview" 
       ...active(ctx),
       write,
       ...check(ctx, "SELECT 1 WHERE changes()=1"),
-      ...(existing && picture !== undefined
+      ...(worldAdmitted && existing && picture !== undefined
         ? picture === null
           ? check(
               ctx,
@@ -208,7 +213,9 @@ export async function save(ctx: Session, body: Body, mode: "attach" | "preview" 
             )
           : [
               db
-                .prepare("UPDATE world_entries SET picture=? WHERE game=? AND profile=?")
+                .prepare(
+                  "UPDATE world_entries SET picture=? WHERE game=? AND profile=? AND alias IS NOT NULL AND suspended=0",
+                )
                 .bind(picture, game, id),
             ]
         : []),

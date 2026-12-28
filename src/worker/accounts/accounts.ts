@@ -69,7 +69,8 @@ export async function accounts(
   }
   const current = await session(ctx, request);
   if (!current) return 401;
-  if (path.startsWith("/v3/world/")) return env.WORLD === "on" ? world(current, path, body) : 503;
+  const worldDenied = env.WORLD !== "on" ? 503 : !current.world || game !== "star-sling" ? 403 : null;
+  if (path.startsWith("/v3/world/")) return worldDenied ?? world(current, path, body);
   switch (path) {
     case "/v3/accounts/devices":
       return devices(current);
@@ -84,7 +85,7 @@ export async function accounts(
     case "/v3/profiles/publish":
       return publishEntry(current, body.profile, result.board);
     case "/v3/saves":
-      return save(current, body, "save");
+      return save(current, body, "save", worldDenied === null);
   }
   if (ctx.now - current.authenticated >= 300) return 401;
   switch (path) {
