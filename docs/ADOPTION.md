@@ -173,10 +173,13 @@ changes, `AccountUnavailable`, `RecoveryRequired`, rejection or service switch-o
    Save the resolved picture first. Call `enroll(profile, revision, picture, optIn = true)`
    with the acknowledged revision and picture. The service assigns the alias.
    On 409 reload status and the saved profile, preserving pending edits.
-2. Offer levels 1 through the acknowledged `maxStart`. Await `issue` before play.
-   It checks fresh status, including after a lost reply. Keep the game’s own
-   local turn regardless of World acceptance. Use total score including 30 per
-   skipped level and active milliseconds. See the API for timing and limits.
+2. Keep ordinary level selection, remembered choices, replay and Results unchanged.
+   For each eligible turn, silently give `issue` a short deadline before play.
+   It checks fresh status against acknowledged private and public progress.
+   If offline, refused or late, play the selected level locally without a message.
+   Ignore late attempts. Always save locally. Only complete a matching pre-issued
+   turn, even below the personal best. Include 30 points per skipped level and
+   active milliseconds. The successful path is shown below.
 
    ```kotlin
    import com.dirtyredz.gameservices.world.*
@@ -195,11 +198,11 @@ changes, `AccountUnavailable`, `RecoveryRequired`, rejection or service switch-o
    A `WorldRejected` 403 means the account still works but World refused access.
    Account and refresh rejections propagate separately. Expired attempts drop
    on the next World action (30 minutes from issue). Successful refresh preserves attempts.
-   A new login ends them. Never unlock from a pending score or personal save.
+   A new login ends them. Use fresh status for starts because receipts retain their original limits.
 4. Render `standings(profile).top` in order with server ranks and show the nullable
    `own` row even outside the page. Use `report(profile, row, ReportReason.Alias)`
    or `ReportReason.Score` for another player. Use `block(profile, row)` and refresh standings to hide them.
    Fetch `blocked(profile)` after signing back in to show the private list of aliases.
    Call `unblock(profile, alias)` and refresh standings to undo a block. Confirm `withdraw(profile)` before
-   clearing that entry and its attempts. Rejoining starts over. Withdraw before
+   clearing that entry and its attempts. Rejoining keeps saved levels without restoring a public score. Withdraw before
    disabling device permission if the player also wants their entry removed.

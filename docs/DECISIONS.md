@@ -21,6 +21,10 @@ Registration and recovery are separate to prevent an unexpected Google selection
 
 Use the shared plan G7.3 reached-level formula, including level 334 from 9,990. Legacy timing 6 checks carried totals but never grants a competitive start. One Star Sling competition uses rules 1. Math Hyperdrive stays closed pending its own rules. Only explicit profile enrollment publishes a generated alias and approved picture with a verified score. Review the English word combinations before enabling a real audience.
 
+## S8 public starts (dk-d5f4e66c)
+
+An acknowledged personal best or reached level may authorize carried points in a new public game. This trusts client-reported progress and makes fabricated progression easier. Publishing still requires enrollment, a pre-issued attempt and server checks on the score and timing. Historical personal scores stay private. Migration 0011 records the saved level at acceptance so later saves cannot change a retried receipt.
+
 ## S1 Worker source and authority
 
 The staging baseline is game-services `32149376c384b2e6788732e8e6865f3430f1f0d7` (Star Sling v0.1.13). S1 ports the Family delta from Star Sling `93f2b6c437b1c7612dd768085263528351e0bac2`, including unchanged 0007 blob `a4d03fce3323bb47d988d3df6242ae0e88f7d218`. Recheck both pins at handoff.
