@@ -5,6 +5,7 @@ import com.dirtyredz.gameservices.GameServicesConfig
 import com.dirtyredz.gameservices.sharing.DeviceAge
 import com.dirtyredz.gameservices.sharing.InstallationStorage
 import com.dirtyredz.gameservices.sharing.credential
+import com.dirtyredz.gameservices.world.WorldRejected
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -207,6 +208,14 @@ class AccountClient internal constructor(
             val result = try {
                 api.request("/v3/$path", token, session.string("access"), body)
             } catch (failure: AccountRejected) {
+                if (path.startsWith("world/") && failure.status != 401) {
+                    if (failure.status == 403) {
+                        // World and installation eligibility share 403. Confirm the same session still works.
+                        val devices = call("accounts/devices", null)
+                        if (devices.string("current") != session["id"]) throw IOException("Unexpected session")
+                    }
+                    throw WorldRejected(failure)
+                }
                 if (failure.status == 401 || failure.status == 403) clear()
                 throw failure
             }

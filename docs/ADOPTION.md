@@ -192,8 +192,11 @@ changes, `AccountUnavailable`, `RecoveryRequired`, rejection or service switch-o
 
 3. On restart or reconnect read `pending()`. Retry `submit(turn)` with backoff
    on temporary failure. An identical retry returns the original receipt.
-   Stop retrying 409 or 422 and reload status. Expired attempts drop on the
-   next World action (30 minutes from issue). Refresh preserves attempts.
+   Catch `WorldRejected` before its parent `AccountRejected`. A submit 409 or
+   422 removes just that turn before throwing `WorldRejected`. Reload status.
+   A `WorldRejected` 403 means the account still works but World refused access.
+   Account and refresh rejections propagate separately. Expired attempts drop
+   on the next World action (30 minutes from issue). Successful refresh preserves attempts.
    A new login ends them. Never unlock from a pending score or personal save.
 4. Render `standings(profile).top` in order with server ranks and show the nullable
    `own` row even outside the page. Use `report(profile, row, ReportReason.Alias)`
