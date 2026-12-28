@@ -1,6 +1,6 @@
+import { activeNames } from "./activeNames.ts";
 import { memberSql, termsVersion } from "./boards.ts";
 import { jsonBody } from "./requestBody.ts";
-import { scoreSource } from "./scoreStore.ts";
 
 export type Member = { id: number; board: number };
 
@@ -42,17 +42,6 @@ export function acceptable(name: string, family: boolean) {
   if (letters.startsWith("www")) return false;
   return !/admin|moderator|oficial|suport|starsling|developer|gmail|email|comcast|hotmail|yaho|dotcom|http|snapchat|tiktok|instagram|discord|whatsap|phone|calme|textme|^dme|^adme|^(john|jane)(doe|smith)$|^mynameis/.test(
     folded,
-  );
-}
-
-export function activeNames(board: number) {
-  return (
-    "SELECT canonical FROM " +
-    scoreSource(board) +
-    " UNION SELECT canonical FROM player_pictures WHERE board=" +
-    board +
-    " UNION SELECT canonical FROM family_names WHERE board=" +
-    board
   );
 }
 

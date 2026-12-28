@@ -1,6 +1,7 @@
 import { allowed } from "./rateLimits.ts";
 import { memberSql, termsVersion } from "./boards.ts";
-import { namedBody, activeNames, type Member } from "./names.ts";
+import { activeNames } from "./activeNames.ts";
+import { namedBody, type Member } from "./names.ts";
 import { scoreRemoval } from "./scoreStore.ts";
 
 const reasons = ["rude_name", "personal_info", "bullying", "impersonation"];

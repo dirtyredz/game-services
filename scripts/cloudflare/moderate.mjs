@@ -1,3 +1,4 @@
+import { activeNames } from "../../src/worker/activeNames.ts";
 import { requireSafe } from "./targets.mjs";
 import { tableNames } from "./data.mjs";
 
@@ -42,9 +43,14 @@ export function moderate(args, boards = false) {
     );
   const scores = board === "0" ? "shot_scores" : "board_scores";
   const scope = board === "0" ? "1" : "board=" + board;
-  const names = `SELECT canonical FROM ${scores} WHERE ${scope}
- UNION SELECT canonical FROM player_pictures WHERE board=${board}
- UNION SELECT canonical FROM family_names WHERE board=${board}`;
+  // Databases restored from before 0007 are board 0 only, and keep this query
+  // whatever the Worker's projection becomes.
+  const names =
+    boards === false
+      ? `SELECT canonical FROM shot_scores
+ UNION SELECT canonical FROM player_pictures WHERE board=0
+ UNION SELECT canonical FROM family_names WHERE board=0`
+      : activeNames(Number(board));
   const list = {
     names: `SELECT hex(n.canonical) AS id,coalesce(s.name,f.name,n.canonical) AS name,s.score,coalesce(p.extra_id,p.picture_id) AS picture_id
  FROM (${names}) n LEFT JOIN ${scores} s ON n.canonical=s.canonical AND ${board === "0" ? "1" : "s.board=" + board}
