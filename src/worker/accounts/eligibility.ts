@@ -1,3 +1,5 @@
+import { removeFromWorld } from "../world/entries.ts";
+
 export type Game = "star-sling" | "math-hyperdrive";
 export function gameId(value: unknown): Game | undefined {
   if (value === "star-sling" || value === "math-hyperdrive") return value;
@@ -38,8 +40,14 @@ export async function consent(ctx: Installation, body: Body) {
     return 400;
   const enabled = age !== "unknown" && saves;
   const competition = enabled && age !== "under13" && world;
+  // A correction to under 13 covers the profiles of the account this device last signed in to.
+  const corrected = `SELECT p.game,p.id FROM profiles p
+ JOIN sessions s ON s.account=p.account AND s.game=p.game
+ JOIN installations i ON i.device=s.device
+ WHERE s.device=? AND s.game=? AND i.age<>'under13'`;
   await db.batch([
     ...check(ctx, "SELECT 1 FROM devices WHERE id=? AND revoked=0", device),
+    ...(age === "under13" ? removeFromWorld(db, corrected, device, game) : []),
     db
       .prepare(
         `INSERT INTO installations VALUES(?,?,?,?,?,?,?)
@@ -48,7 +56,8 @@ export async function consent(ctx: Installation, body: Body) {
       )
       .bind(device, game, age, policy, +enabled, +competition, crypto.randomUUID()),
     db.prepare("DELETE FROM challenges WHERE device=?").bind(device),
-    db.prepare("DELETE FROM sessions WHERE device=?").bind(device),
+    // Signed out, but still linked to the account for a later age correction and revocation.
+    db.prepare("UPDATE sessions SET access=NULL,refresh=NULL WHERE device=?").bind(device),
   ]);
   return { age, policy, saves: enabled, world: competition };
 }

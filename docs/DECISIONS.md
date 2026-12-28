@@ -34,3 +34,7 @@ Sequence (a) lets Star Sling release names first. Production requires a contiguo
 ## Cloudflare enrollment (dk-e7965b2a)
 
 Adapted the enrollment files from the same import, checked against Star Sling `46d68c9d034c499afd2a18e1c1475b012bf6dbaf` (dk-da56e5fe). Its Gotchas records the missing OAuth create grant ([cf issue 607](https://github.com/cloudflare/cf/issues/607)). Its login plan documents selection of existing Workers. Neither that flow nor local Wrangler 4.125.0 establishes a selector for future script names. Use the account-wide Workers Scripts Edit fallback until both exist, then narrow under dk-86386f99. Account-wide D1 Edit stays in place. The command never clears the clipboard (the owner copies something else), and its Enter prompt echoes nothing, so a token pasted there stays off the screen.
+
+## World alias stability and under-13 removal (dk-8403ce11)
+
+The alias is derived from the profile ID. Derivation alone cannot guarantee the same name after withdrawal, because another profile can draw it meanwhile, so a withdrawn row keeps its name reserved and hidden. It shares the `reset_alias` column (`moderated|held`) to avoid a migration and the deploy gate change one would need. The under-13 correction and erasure release the name. Age belongs to the installation, not a profile, so a correction to under 13 removes World data for every profile of the account that installation last signed in to. It does nothing when the installation was already under 13, or has no session row (explicit sign-out or revocation).

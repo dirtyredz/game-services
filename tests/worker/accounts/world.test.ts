@@ -56,9 +56,11 @@ for (const [restriction, consent] of [
     await call("auth/recover", { key });
     assert.equal((await call("profiles")).profiles[0].picture, 0);
     config.WORLD = "on";
-    assert.deepEqual((await other.call("world/standings", { profile: viewer })).top, [
-      { alias, picture: choice.picture, best: 30, rank: 1 },
-    ]);
+    // An under-13 correction removes the entry; the other restrictions keep it unchanged.
+    assert.deepEqual(
+      (await other.call("world/standings", { profile: viewer })).top,
+      restriction === "under13" ? [] : [{ alias, picture: choice.picture, best: 30, rank: 1 }],
+    );
   });
 }
 
@@ -69,7 +71,15 @@ test("teen enrollment generates a stable alias and bounds collision retries", as
   await call("eligibility", { ...adult, age: "13-17" });
   await call("auth/recover", { key });
   const { profile } = await call("profiles/attach", player);
-  const random = t.mock.method(Math, "random", () => 0);
+  // Pin the alias digest so every profile draws the same catalogue candidates.
+  let firstFree = 5;
+  const digest = crypto.subtle.digest.bind(crypto.subtle);
+  t.mock.method(crypto.subtle, "digest", (algorithm: string, data: Uint8Array) => {
+    const input = new TextDecoder().decode(data);
+    if (!input.startsWith("world-alias:")) return digest(algorithm, data);
+    const free = Number(input.split(":").at(-1)) >= firstFree;
+    return Promise.resolve(new Uint8Array(32).fill(free ? 17 : 0).buffer);
+  });
   await call("world/standings", { profile }, 403);
   await call("world/enroll", { profile, ...choice, picture: 17 }, 409);
   for (const invalid of [
@@ -96,9 +106,8 @@ test("teen enrollment generates a stable alias and bounds collision retries", as
   const request = { profile: other.profile, ...choice };
   await second.call("world/enroll", request, 409);
   assert.equal((await second.call("world/status", request)).alias, null);
-  let draws = 0;
-  random.mock.mockImplementation(() => (draws++ < 3 ? 0 : 0.5));
-  assert.equal((await second.call("world/enroll", request)).alias, "Mint Pulsar 500");
+  firstFree = 3;
+  assert.equal((await second.call("world/enroll", request)).alias, "Blue Star 153");
 });
 
 const routes = {
@@ -162,4 +171,129 @@ test("only acknowledged pictures follow an enrolled profile without another scor
     alias,
     picture: 0,
   });
+});
+
+test("withdrawing and enrolling again keeps the same alias", async (t) => {
+  const { call, profile, alias } = await ranked(t);
+  await call("world/withdraw", { profile });
+  assert.equal((await call("world/enroll", { profile, ...choice })).alias, alias);
+});
+
+test("a withdrawn alias stays hidden and reserved for its profile", async (t) => {
+  // Every profile draws the same catalogue sequence.
+  const digest = crypto.subtle.digest.bind(crypto.subtle);
+  t.mock.method(crypto.subtle, "digest", (algorithm: string, data: Uint8Array) => {
+    const input = new TextDecoder().decode(data);
+    if (!input.startsWith("world-alias:")) return digest(algorithm, data);
+    return Promise.resolve(new Uint8Array(32).fill(Number(input.split(":").at(-1))).buffer);
+  });
+  const { call, profile, alias, run } = await ranked(t);
+  await call("world/submit", await run());
+  await call("world/withdraw", { profile });
+  await call("world/withdraw", { profile });
+  assert.deepEqual(await call("world/status", { profile }), {
+    enrolled: false,
+    alias: null,
+    picture: null,
+    best: null,
+    maxStart: 3,
+  });
+  const other = (await call("profiles/attach", { ...player, operation: "other" })).profile;
+  assert.notEqual((await call("world/enroll", { profile: other, ...choice })).alias, alias);
+  assert.deepEqual((await call("world/standings", { profile: other })).top, []);
+  assert.equal((await call("world/enroll", { profile, ...choice })).alias, alias);
+});
+
+test("an enrollment that read before a withdrawal cannot replace the reserved alias", async (t) => {
+  const { call, sql, env, key, profile } = await ranked(t);
+  // Not the first draw, as after a collision, so a stale enrollment would write another name.
+  const alias = "Violet Rocket 277";
+  sql.prepare("UPDATE world_entries SET alias=?").run(alias);
+  const second = await install(env.DB);
+  second.config.WORLD = "on";
+  await second.call("eligibility", adult);
+  await second.call("auth/recover", { key });
+
+  const prepare = env.DB.prepare.bind(env.DB);
+  let paused = false;
+  t.mock.method(env.DB, "prepare", (query: string) => {
+    const statement = prepare(query);
+    if (paused || !query.includes("AS marker")) return statement;
+    paused = true;
+    return {
+      bind: (...args: unknown[]) => ({
+        first: async () => {
+          const row = await statement.bind(...args).first();
+          await second.call("world/withdraw", { profile });
+          return row;
+        },
+      }),
+    };
+  });
+  await call("world/enroll", { profile, ...choice }, 409);
+  assert.equal(paused, true);
+  assert.equal((await call("world/enroll", { profile, ...choice })).alias, alias);
+});
+
+test("an under-13 correction clears a withdrawn entry but keeps a moderation marker", async (t) => {
+  const { call, sql, profile, key, alias } = await ranked(t);
+  const rows = () => sql.prepare("SELECT alias,reset_alias FROM world_entries").all();
+  const correct = async () => {
+    await call("world/withdraw", { profile });
+    await call("eligibility", { ...adult, age: "under13" });
+  };
+  await correct();
+  assert.equal(rows().length, 0);
+
+  await call("eligibility", adult);
+  await call("auth/recover", { key });
+  await call("world/enroll", { profile, ...choice });
+  sql.exec("UPDATE world_entries SET reset_alias=alias,alias=NULL");
+  await call("world/enroll", { profile, ...choice });
+  await correct();
+  assert.deepEqual(
+    rows().map((row) => [row.alias, row.reset_alias]),
+    [[null, alias]],
+  );
+});
+
+test("withdrawal cannot bring back a moderated alias", async (t) => {
+  const { call, sql, profile, alias } = await ranked(t);
+  const moderate = () =>
+    sql
+      .prepare("UPDATE world_entries SET reset_alias=alias,alias=NULL WHERE profile=?")
+      .run(profile);
+  const enroll = async () => (await call("world/enroll", { profile, ...choice })).alias;
+  moderate();
+  await call("world/withdraw", { profile });
+  const second = await enroll();
+  assert.notEqual(second, alias);
+  await call("world/withdraw", { profile });
+  assert.equal(await enroll(), second);
+  moderate();
+  await call("world/withdraw", { profile });
+  assert.ok(![alias, second].includes(await enroll()));
+});
+
+for (const [path, ages] of [
+  ["directly", ["under13"]],
+  ["after clearing the answer", ["unknown", "under13"]],
+] as const) {
+  test("correcting an age to under 13 " + path + " removes World data", async (t) => {
+    const { call, sql, run } = await ranked(t);
+    await call("world/submit", await run());
+    await run();
+    for (const age of ages) await call("eligibility", { ...adult, age });
+    for (const table of ["world_entries", "world_attempts"])
+      assert.equal(sql.prepare("SELECT count(*) n FROM " + table).get()?.n, 0);
+  });
+}
+
+test("an under-13 device does not remove entries made elsewhere", async (t) => {
+  const { env, sql, key } = await ranked(t);
+  const child = await install(env.DB);
+  await child.call("eligibility", { ...adult, age: "under13" });
+  await child.call("auth/recover", { key });
+  await child.call("eligibility", { ...adult, age: "under13" });
+  assert.equal(sql.prepare("SELECT count(*) n FROM world_entries").get()?.n, 1);
 });
