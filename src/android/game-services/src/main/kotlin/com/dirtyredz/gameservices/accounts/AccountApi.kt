@@ -7,7 +7,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-class AccountRejected(val status: Int, val decision: String? = null) : IOException()
+open class AccountRejected(val status: Int, val decision: String? = null) : IOException()
 class AccountUnavailable : IllegalStateException()
 class RecoveryRequired : IllegalStateException()
 

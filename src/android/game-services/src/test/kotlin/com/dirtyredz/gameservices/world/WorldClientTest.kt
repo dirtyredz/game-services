@@ -28,7 +28,9 @@ class WorldClientTest {
     private var best: Int? = null
     private var loseReply = false
     private var wrongReceipt = false
-    private var reject = false
+    private var submitStatus: Int? = null
+    private var refreshStatus: Int? = null
+    private var accountStatus: Int? = null
     private var restrictDuringRead = false
     private val requests = mutableListOf<Pair<String, Fields>>()
     private val choice = mapOf("color" to 0, "object" to 1, "number" to 7)
@@ -55,8 +57,16 @@ class WorldClientTest {
             }
 
             "/v3/auth/refresh" -> {
+                refreshStatus?.let { throw AccountRejected(it) }
                 rotations++
                 session()
+            }
+
+            "/v3/accounts/devices" -> {
+                assertNull(body)
+                assertEquals("access$rotations", access)
+                accountStatus?.let { throw AccountRejected(it) }
+                mapOf("current" to "session$generation", "devices" to emptyList<Fields>())
             }
 
             "/v3/auth/sign-out" -> mapOf("signedOut" to true)
@@ -95,7 +105,7 @@ class WorldClientTest {
                     )
 
                     "/v3/world/submit" -> {
-                        if (reject) throw AccountRejected(422)
+                        submitStatus?.let { throw AccountRejected(it) }
                         if (loseReply) throw IOException()
                         mapOf(
                             "attempt" to if (wrongReceipt) "other" else body["attempt"],
@@ -212,12 +222,88 @@ class WorldClientTest {
         assertEquals(2, resumed.issue("p", 2).startLevel)
     }
 
-    @Test fun rejectionExpiryWithdrawalAndSessionScope() = runBlocking {
+    @Test fun terminalRejectionRemovesOnlySubmittedTurnAcrossRestart() = runBlocking {
+        for (status in listOf(422, 409)) {
+            val session = start()
+            val save = session.attach("slot$status", PlayerSave(30))
+            val world = session.world
+            val first = world.complete(world.issue("p", 1), 30, 1)
+            val sibling = world.complete(world.issue("p", 1), 10, 500)
+            val unfinished = world.issue("q", 1)
+            now += 601
+            submitStatus = status
+            try {
+                world.submit(first)
+                fail("Expected rejection")
+            } catch (failure: WorldRejected) {
+                assertEquals(status, failure.status)
+            }
+            val reopened = requireNotNull(client().current())
+            assertEquals(save.operation, reopened.status().single { it.localId == save.localId }.pending?.operation)
+            val resumed = reopened.world
+            assertEquals(sibling.attempt.id, resumed.pending().single().attempt.id)
+            refused<IllegalStateException> { resumed.submit(first) }
+            refused<IllegalArgumentException> { resumed.issue("p", 2) }
+            resumed.complete(unfinished, 3, 500)
+            assertEquals(2, resumed.pending().size)
+        }
+    }
+
+    @Test fun rejectedRefreshNeverRestoresSessionOrAttempts() = runBlocking {
+        for (status in listOf(409, 422)) {
+            val world = start().world
+            val turn = world.complete(world.issue("p", 1), 30, 2500)
+            world.complete(world.issue("q", 1), 5, 500)
+            now += 601
+            refreshStatus = status
+            try {
+                world.submit(turn)
+                fail("Expected refresh rejection")
+            } catch (failure: AccountRejected) {
+                assertFalse(failure is WorldRejected)
+                assertEquals(status, failure.status)
+            }
+            assertFalse(requests.any { it.first == "/v3/world/submit" })
+            assertNull(client().current())
+            assertFalse("attempts" in storage.read())
+        }
+    }
+
+    @Test fun temporaryRejectionsKeepIdenticalSubmission() = runBlocking {
+        val world = start().world
+        val turn = world.complete(world.issue("p", 1), 30, 2500)
+        for (status in listOf(429, 503)) {
+            submitStatus = status
+            refused<WorldRejected> { world.submit(turn) }
+        }
+        submitStatus = null
+        val resumed = requireNotNull(client().current()).world
+        assertEquals(WorldReceipt(turn.attempt.id, 30, 2), resumed.submit(resumed.pending().single()))
+        assertEquals(1, requests.takeLast(3).distinct().size)
+    }
+
+    @Test fun worldRefusalPreservesSessionButAuthenticationFailureClearsIt() = runBlocking {
+        for (status in listOf(401, 403)) {
+            val world = start().world
+            val turn = world.complete(world.issue("p", 1), 30, 2500)
+            submitStatus = 403
+            accountStatus = 409
+            refused<AccountRejected> { world.submit(turn) }
+            accountStatus = null
+            refused<WorldRejected> { world.submit(turn) }
+            assertEquals(turn.attempt.id, requireNotNull(client().current()).world.pending().single().attempt.id)
+            submitStatus = status
+            accountStatus = 403
+            refused<AccountRejected> { world.submit(turn) }
+            assertNull(client().current())
+            assertFalse("attempts" in storage.read())
+        }
+    }
+
+    @Test fun expiryWithdrawalAndSessionScope() = runBlocking {
         val client = client()
         val world = start(client).world
         val first = world.complete(world.issue("p", 1), 30, 1)
-        reject = true
-        refused<AccountRejected> { world.submit(first) }
         assertEquals(1, world.pending().size)
         now = first.attempt.expires
         assertTrue(world.pending().isEmpty())

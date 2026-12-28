@@ -24,6 +24,11 @@ class RankedAttempt internal constructor(
 )
 class CompletedAttempt internal constructor(val attempt: RankedAttempt, val score: Int, val durationMs: Long)
 data class WorldReceipt(val attempt: String, val best: Int, val maxStart: Int)
+class WorldRejected internal constructor(failure: AccountRejected) : AccountRejected(failure.status, failure.decision) {
+    init {
+        initCause(failure)
+    }
+}
 data class RankedPlayer(val alias: String, val picture: Int, val best: Int, val rank: Long)
 data class Standings(val top: List<RankedPlayer>, val own: RankedPlayer?)
 enum class ReportReason { Alias, Score }
@@ -147,7 +152,12 @@ class WorldClient internal constructor(private val client: AccountClient, privat
         val id = turn.attempt.id
         val entry = attempts[id]?.fields() ?: error("Attempt unavailable")
         check(entry["profile"] == turn.attempt.profile && "score" in entry)
-        val result = call("world/submit", entry - "expires")
+        val result = try {
+            call("world/submit", entry - "expires")
+        } catch (failure: WorldRejected) {
+            if (failure.status == 409 || failure.status == 422) updateAttempts(attempts - id)
+            throw failure
+        }
         val best = result.int("best", 0..9999)
         valid(result.string("attempt") == id && best >= entry.number("score"))
         val receipt = WorldReceipt(id, best, result.maxStart(best))

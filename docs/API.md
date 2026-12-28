@@ -100,7 +100,9 @@ All routes below are POST under `/v3/world/` with the installation and session h
 
 An enrolled player starts at levels 1 through floor(accepted World best / 30) + 1, initially 1. Score includes 30 points per skipped level and cannot exceed 9,999. Each full new stack requires 2,500 ms. Integer active duration must fit within server elapsed time. Personal and family records never unlock starts.
 
-Persist completed submissions until acknowledged or expired (30 minutes from issue). Refresh access within the same session. A new sign-in invalidates outstanding attempts. Keep rejected turns locally. A mismatched, consumed or expired attempt returns 409 and invalid scoring returns 422. Use status after a lost acknowledgement before attempting a newly unlocked level.
+Keep the ordinary game result locally regardless of publication. Queue completed submissions until acknowledged, terminally rejected or expired (30 minutes from issue). A mismatched, consumed or expired attempt returns 409 and invalid scoring returns 422. Only a 409 or 422 from `submit` removes that rejected attempt. Retry identical submissions after temporary failures or lost replies. Use status before attempting a newly unlocked level. Refresh access within the same session. A new sign-in invalidates outstanding attempts.
+
+World can return 403 for a suspended or unenrolled profile, missing World permission or an ineligible installation. Android checks the current session with `GET /v3/accounts/devices` after a World 403 to distinguish World refusal from account failure.
 
 ## Public requests
 

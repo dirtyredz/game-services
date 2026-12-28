@@ -24,7 +24,9 @@ Recovery fetches the complete roster. The game owns application of restored prog
 Each AccountSession exposes a WorldClient. The account lock serializes World calls
 and checks current consent before requests and after replies. The encrypted account
 file holds issued and completed attempts for this session across access refresh.
-Only a matching receipt clears a successful submission. The client checks fresh
+Only a matching receipt clears a successful submission. A submit 409 or 422
+removes only the rejected turn. Refresh failures bypass this queue update
+so it cannot restore an invalidated session. The client checks fresh
 World status before issuing a start and never stores a standings page.
 
 For v3, resolve eligibility before the session. Protected batches check the installation revision and active token again inside D1. A failed named CHECK rolls back the batch. Save receipts commit with the profile revision. Erasure follows only explicit profile-to-board links, then removes dependent records before their parents. The scheduled handler also expires proofs, credentials, public request references and save receipts older than 30 days (attach receipts stay). See [the game API](API.md).
