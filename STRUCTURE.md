@@ -37,7 +37,7 @@ docs/
   Under `com.dirtyredz.gameservices`, `sharing/` owns installation, membership, the
   storage adapter and session. `players/` owns names and pictures. `scores/` owns
   SQLite upgrades, standings, visibility and sync. `accounts/` owns the v3 client,
-  Keystore storage, player saves and device actions. `world/` owns alias choice,
+  Keystore storage, player saves and device actions. `world/` owns automatic aliases, blocking,
   enrollment, ranked turns, standings and reporting. See `docs/ADOPTION.md`.
 - `anu.commands.json` runs the Android fast gate, defined in `src/android/build.gradle.kts`; lint rules are in `.editorconfig`.
 - `db/migrations/` holds the ordered D1 SQL chain. `wrangler.toml` binds a local database, with an `env.staging` block for staging.
