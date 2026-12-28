@@ -179,6 +179,53 @@ test("withdrawing and enrolling again keeps the same alias", async (t) => {
   assert.equal((await call("world/enroll", { profile, ...choice })).alias, alias);
 });
 
+test("a withdrawn alias stays hidden and reserved for its profile", async (t) => {
+  // Every profile draws the same catalogue sequence.
+  const digest = crypto.subtle.digest.bind(crypto.subtle);
+  t.mock.method(crypto.subtle, "digest", (algorithm: string, data: Uint8Array) => {
+    const input = new TextDecoder().decode(data);
+    if (!input.startsWith("world-alias:")) return digest(algorithm, data);
+    return Promise.resolve(new Uint8Array(32).fill(Number(input.split(":").at(-1))).buffer);
+  });
+  const { call, profile, alias, run } = await ranked(t);
+  await call("world/submit", await run());
+  await call("world/withdraw", { profile });
+  await call("world/withdraw", { profile });
+  assert.deepEqual(await call("world/status", { profile }), {
+    enrolled: false,
+    alias: null,
+    picture: null,
+    best: null,
+    maxStart: 3,
+  });
+  const other = (await call("profiles/attach", { ...player, operation: "other" })).profile;
+  assert.notEqual((await call("world/enroll", { profile: other, ...choice })).alias, alias);
+  assert.deepEqual((await call("world/standings", { profile: other })).top, []);
+  assert.equal((await call("world/enroll", { profile, ...choice })).alias, alias);
+});
+
+test("an under-13 correction clears a withdrawn entry but keeps a moderation marker", async (t) => {
+  const { call, sql, profile, key, alias } = await ranked(t);
+  const rows = () => sql.prepare("SELECT alias,reset_alias FROM world_entries").all();
+  const correct = async () => {
+    await call("world/withdraw", { profile });
+    await call("eligibility", { ...adult, age: "under13" });
+  };
+  await correct();
+  assert.equal(rows().length, 0);
+
+  await call("eligibility", adult);
+  await call("auth/recover", { key });
+  await call("world/enroll", { profile, ...choice });
+  sql.exec("UPDATE world_entries SET reset_alias=alias,alias=NULL");
+  await call("world/enroll", { profile, ...choice });
+  await correct();
+  assert.deepEqual(
+    rows().map((row) => [row.alias, row.reset_alias]),
+    [[null, alias]],
+  );
+});
+
 test("withdrawal cannot bring back a moderated alias", async (t) => {
   const { call, sql, profile, alias } = await ranked(t);
   const moderate = () =>

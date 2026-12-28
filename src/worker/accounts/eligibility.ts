@@ -1,4 +1,4 @@
-import { removeFromWorld } from "../world/removal.ts";
+import { removeFromWorld } from "../world/entries.ts";
 
 export type Game = "star-sling" | "math-hyperdrive";
 export function gameId(value: unknown): Game | undefined {

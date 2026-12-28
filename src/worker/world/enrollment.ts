@@ -2,8 +2,8 @@ import { check, type Body } from "../accounts/eligibility.ts";
 import { active, type Session } from "../accounts/sessions.ts";
 import { aliasCandidates } from "./aliases.ts";
 import { issue, submit, unlocked } from "./attempts.ts";
+import { claimAlias, readMarker, withdrawFromWorld } from "./entries.ts";
 import { standings } from "./ranking.ts";
-import { removeFromWorld } from "./removal.ts";
 
 export type Entry = { profile: string; maxStart: number; guard: D1PreparedStatement[] };
 
@@ -13,7 +13,7 @@ export async function world(ctx: Session, path: string, body: Body) {
   if (typeof profile !== "string") return 400;
   const row = await db
     .prepare(
-      `SELECT w.alias,w.best,w.picture,w.suspended,w.reset_alias AS moderated,max(p.progress,p.reached_level) AS savedLevel FROM profiles p
+      `SELECT w.alias,w.best,w.picture,w.suspended,w.reset_alias AS marker,max(p.progress,p.reached_level) AS savedLevel FROM profiles p
  LEFT JOIN world_entries w ON w.profile=p.id AND w.game=p.game
  WHERE p.game=? AND p.id=? AND p.account=?`,
     )
@@ -24,16 +24,17 @@ export async function world(ctx: Session, path: string, body: Body) {
       savedLevel: number;
       picture: number | null;
       suspended: number | null;
-      moderated: string | null;
+      marker: string | null;
     }>();
   if (!row) return 404;
   if (row.suspended) return 403;
   const maxStart = unlocked(row.best, row.savedLevel);
+  const { moderated, held } = readMarker(row.marker);
   if (path === "/v3/world/status") {
     return {
       enrolled: !!row.alias,
       alias: row.alias,
-      picture: row.picture,
+      picture: held ? null : row.picture,
       best: row.best,
       maxStart,
     };
@@ -51,7 +52,8 @@ export async function world(ctx: Session, path: string, body: Body) {
     )
       return 422;
 
-    for (const candidate of await aliasCandidates(profile, row.moderated)) {
+    const candidates = held ? [held] : await aliasCandidates(profile, moderated);
+    for (const candidate of candidates) {
       const results = await db.batch<{ alias: string | null }>([
         ...active(ctx),
         ...check(
@@ -63,14 +65,7 @@ export async function world(ctx: Session, path: string, body: Body) {
           revision,
           picture,
         ),
-        db
-          .prepare(
-            `INSERT INTO world_entries(game,profile,alias,picture) VALUES(?,?,?,?)
- ON CONFLICT(game,alias) DO NOTHING
- ON CONFLICT(game,profile) DO UPDATE SET alias=excluded.alias,picture=excluded.picture
- WHERE alias IS NULL AND suspended=0 AND reset_alias IS NOT excluded.alias`,
-          )
-          .bind(game, profile, candidate, picture),
+        claimAlias(db, game, profile, candidate, picture),
         db
           .prepare("SELECT alias FROM world_entries WHERE game=? AND profile=?")
           .bind(game, profile),
@@ -81,7 +76,7 @@ export async function world(ctx: Session, path: string, body: Body) {
     return 409;
   }
   if (path === "/v3/world/withdraw") {
-    await db.batch([...active(ctx), ...removeFromWorld(db, "SELECT ?,?", game, profile)]);
+    await db.batch([...active(ctx), ...withdrawFromWorld(db, game, profile)]);
     return { withdrawn: true };
   }
   if (!row.alias) return 403;
