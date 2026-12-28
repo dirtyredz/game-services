@@ -137,16 +137,31 @@ test("rehearsal checks protected rows, schema and dormant tables across exports"
   );
 });
 
+const populated = `
+  INSERT INTO accounts VALUES('a','star-sling',NULL,'secret','g');
+  INSERT INTO enrollments VALUES('a','star-sling');
+  INSERT INTO profiles(id,account,game,revision,rules,best,progress,saved)
+    VALUES('p','a','star-sling',1,1,120,5,1);
+  INSERT INTO world_entries(game,profile,alias,picture,best) VALUES('star-sling','p','Fox',1,3);
+  INSERT INTO world_attempts VALUES('star-sling','id','p','s',1,1,1,0,1800,3,0,3);`;
+
+test("only staging mode rehearses the staging migration order", () => {
+  const order = [...names.slice(0, 7), names[8], names[9], names[7], names[10]];
+  const before = fixture(order) + populated;
+  const after = before + apply(names[11]);
+  assert.match(
+    rehearse(before, after, true),
+    /Pending: 0011_world_receipt_level.sql/,
+  );
+  assert.throws(
+    () => rehearse(before, after + "UPDATE profiles SET progress=6", true),
+    /differ/,
+  );
+  assert.throws(() => rehearse(before, after), /Unexpected migration history/);
+});
+
 test("0011 preserves private saves and World receipts across exports", () => {
-  const before =
-    fixture(names.slice(0, 11)) +
-    `
-    INSERT INTO accounts VALUES('a','star-sling',NULL,'secret','g');
-    INSERT INTO enrollments VALUES('a','star-sling');
-    INSERT INTO profiles(id,account,game,revision,rules,best,progress,saved)
-      VALUES('p','a','star-sling',1,1,120,5,1);
-    INSERT INTO world_entries(game,profile,alias,picture,best) VALUES('star-sling','p','Fox',1,3);
-    INSERT INTO world_attempts VALUES('star-sling','id','p','s',1,1,1,0,1800,3,0,3);`;
+  const before = fixture(names.slice(0, 11)) + populated;
   const after = before + apply(names[11]);
   const result = rehearse(before, after);
   assert.match(result, /Pending: 0011_world_receipt_level.sql/);

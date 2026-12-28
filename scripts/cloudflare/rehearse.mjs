@@ -11,14 +11,14 @@ import {
 } from "./data.mjs";
 import { requireSafe, root, Refusal } from "./targets.mjs";
 
-function simulate(exported, apply) {
+function simulate(exported, apply, isStaging) {
   const db = new DatabaseSync(":memory:");
   try {
     db.exec("PRAGMA foreign_keys=OFF");
     db.exec(exported);
     const query = (sql) => db.prepare(sql).all();
     const files = migrations(root);
-    const todo = remaining(files, false, query);
+    const todo = remaining(files, isStaging, query);
     requireSafe(apply || !todo.length, "Final export has pending migrations");
     const read = () => snapshot(tableNames(query), query);
     const before = read();
@@ -41,7 +41,7 @@ function simulate(exported, apply) {
       db.prepare("INSERT INTO d1_migrations(name) VALUES (?)").run(name);
     }
     requireSafe(
-      !remaining(files, false, query).length &&
+      !remaining(files, isStaging, query).length &&
         !query("PRAGMA foreign_key_check").length,
       "Invalid migrated database",
     );
@@ -70,10 +70,14 @@ function simulate(exported, apply) {
     db.close();
   }
 }
-export function rehearse(exported, final) {
-  const { todo, after, migrated } = simulate(exported, true);
+export function rehearse(exported, final, isStaging = false) {
+  const { todo, after, migrated } = simulate(exported, true, isStaging);
   if (final !== undefined) {
-    const { after: last, migrated: finalRecords } = simulate(final, false);
+    const { after: last, migrated: finalRecords } = simulate(
+      final,
+      false,
+      isStaging,
+    );
     requireSafe(
       isDeepStrictEqual(migrated, finalRecords),
       "Unexpected account or World differences",
@@ -93,15 +97,14 @@ export function rehearse(exported, final) {
 }
 if (import.meta.main) {
   try {
+    const args = process.argv.slice(2);
+    const isStaging = args[0] === "staging" && !!args.shift();
     requireSafe(
-      [3, 4].includes(process.argv.length),
-      "Expected before.sql [after.sql]",
+      [1, 2].includes(args.length),
+      "Expected [staging] before.sql [after.sql]",
     );
-    console.log(
-      rehearse(
-        ...process.argv.slice(2).map((path) => readFileSync(path, "utf8")),
-      ),
-    );
+    const [before, after] = args.map((path) => readFileSync(path, "utf8"));
+    console.log(rehearse(before, after, isStaging));
   } catch (error) {
     console.error(
       error instanceof Refusal
