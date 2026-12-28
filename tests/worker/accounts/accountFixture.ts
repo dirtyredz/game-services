@@ -98,5 +98,6 @@ export async function setup(t: test.TestContext) {
   sql.exec(readFileSync("db/migrations/0008_accounts.sql", "utf8"));
   sql.exec(readFileSync("db/migrations/0009_world.sql", "utf8"));
   sql.exec(readFileSync("db/migrations/0010_star_sling_progress.sql", "utf8"));
+  sql.exec(readFileSync("db/migrations/0011_world_receipt_level.sql", "utf8"));
   return { sql, env: { ...env, ACCOUNTS: "star-sling", WORLD: "off" }, ...(await install(env.DB)) };
 }

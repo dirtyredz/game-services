@@ -51,7 +51,8 @@ test("empty local D1 migrates through the complete chain and serves v1, v2 and m
     files.slice(0, Object.keys(imported).length),
     Object.keys(imported),
   );
-  for (const file of files) {
+  const upgrade = "0011_world_receipt_level.sql";
+  async function migrate(file) {
     const bytes = readFileSync("db/migrations/" + file);
     if (Object.hasOwn(imported, file))
       assert.equal(
@@ -62,6 +63,8 @@ test("empty local D1 migrates through the complete chain and serves v1, v2 and m
     const sql = bytes.toString("utf8");
     await DB.batch(splitSql(sql).map((statement) => DB.prepare(statement)));
   }
+  for (const file of files.slice(0, files.indexOf(upgrade)))
+    await migrate(file);
   const headers = { "CF-Connecting-IP": "192.0.2.1" };
   const res = await worker.fetch(
     new Request("https://example.invalid/v1/devices", {
@@ -102,7 +105,31 @@ test("empty local D1 migrates through the complete chain and serves v1, v2 and m
     score: 3,
     durationMs: 0,
   };
-  await a.call("world/submit", turn);
+  await DB.batch([
+    DB.prepare("UPDATE world_entries SET best=3 WHERE profile=?").bind(profile),
+    DB.prepare(
+      "UPDATE world_attempts SET score=3,duration_ms=0,accepted_best=3 WHERE id=?",
+    ).bind(attempt),
+  ]);
+  const pending = await a.call("world/attempt", { profile, startLevel: 1 });
+  for (const file of files.slice(files.indexOf(upgrade))) await migrate(file);
+  assert.deepEqual(await a.call("world/submit", turn), {
+    attempt,
+    best: 3,
+    maxStart: 1,
+  });
+  const fresh = { ...turn, attempt: pending.attempt };
+  const receipt = await a.call("world/submit", fresh);
+  assert.deepEqual(receipt, { attempt: pending.attempt, best: 3, maxStart: 3 });
+  await a.call("saves", {
+    profile,
+    rules: 1,
+    revision: 1,
+    best: 120,
+    operation: "later",
+  });
+  await a.call("world/attempt", { profile, startLevel: 5 });
+  assert.deepEqual(await a.call("world/submit", fresh), receipt);
   await a.call("world/submit", { ...turn, score: 4 }, 409);
   const report = { profile: reporter, target: alias, reason: "score" };
   await b.call("world/report", { ...report, reason: "free text" }, 422);
@@ -155,7 +182,11 @@ test("empty local D1 migrates through the complete chain and serves v1, v2 and m
     reports: 0,
   });
   assert.deepEqual((await board()).top, []);
-  const replacement = await a.call("world/enroll", { profile, ...choice });
+  const replacement = await a.call("world/enroll", {
+    profile,
+    ...choice,
+    revision: 2,
+  });
   assert.notEqual(replacement.alias, alias);
   assert.equal((await board()).top[0].best, 3);
   const remove = () => world("remove", review.game, profile, replacement.alias);

@@ -4,7 +4,7 @@ import { generateAlias } from "./aliases.ts";
 import { issue, submit, unlocked } from "./attempts.ts";
 import { standings } from "./ranking.ts";
 
-export type Entry = { profile: string; best: number | null; guard: D1PreparedStatement[] };
+export type Entry = { profile: string; maxStart: number; guard: D1PreparedStatement[] };
 
 export async function world(ctx: Session, path: string, body: Body) {
   const { db, game, account } = ctx;
@@ -12,7 +12,7 @@ export async function world(ctx: Session, path: string, body: Body) {
   if (typeof profile !== "string") return 400;
   const row = await db
     .prepare(
-      `SELECT w.alias,w.best,w.picture,w.suspended FROM profiles p
+      `SELECT w.alias,w.best,w.picture,w.suspended,max(p.progress,p.reached_level) AS savedLevel FROM profiles p
  LEFT JOIN world_entries w ON w.profile=p.id AND w.game=p.game
  WHERE p.game=? AND p.id=? AND p.account=?`,
     )
@@ -20,18 +20,20 @@ export async function world(ctx: Session, path: string, body: Body) {
     .first<{
       alias: string | null;
       best: number | null;
+      savedLevel: number;
       picture: number | null;
       suspended: number | null;
     }>();
   if (!row) return 404;
   if (row.suspended) return 403;
+  const maxStart = unlocked(row.best, row.savedLevel);
   if (path === "/v3/world/status") {
     return {
       enrolled: !!row.alias,
       alias: row.alias,
       picture: row.picture,
       best: row.best,
-      maxStart: unlocked(row.best),
+      maxStart,
     };
   }
   if (path === "/v3/world/enroll") {
@@ -95,7 +97,7 @@ export async function world(ctx: Session, path: string, body: Body) {
   if (!row.alias) return 403;
   const entry = {
     profile,
-    best: row.best,
+    maxStart,
     guard: check(
       ctx,
       "SELECT 1 FROM world_entries WHERE game=? AND profile=? AND alias=?",

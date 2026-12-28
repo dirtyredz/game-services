@@ -84,15 +84,19 @@ test("indexed top 100, stable ties across the cutoff and exact own competition r
   }
 });
 
-test("withdrawal frees the alias and invalidates issued runs and unlocks", async (t) => {
+test("withdrawal clears attempts and public progress but keeps saved starts", async (t) => {
   const { call, profile, run, start } = await ranked(t);
-  await call("world/submit", await run());
+  await call("world/submit", await run(90, 2500, 3));
   const pending = await run();
   await call("world/withdraw", { profile });
   await call("world/standings", { profile }, 403);
   await call("world/enroll", { profile, ...choice });
   await call("world/submit", pending, 409);
-  await start(2, 422);
+  const status = await call("world/status", { profile });
+  assert.equal(status.best, null);
+  assert.equal(status.maxStart, 3);
+  await start(3);
+  await start(4, 422);
   assert.deepEqual(await call("world/standings", { profile }), {
     top: [],
     own: null,

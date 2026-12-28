@@ -6,11 +6,14 @@ export const choice = {
   picture: player.picture,
   optIn: true,
 };
-export async function ranked(t: test.TestContext) {
+export async function ranked(
+  t: test.TestContext,
+  saved: { best?: number; reachedLevel?: number } = {},
+) {
   const service = await setup(t);
   service.config.WORLD = "on";
   const { key } = await service.create();
-  const { profile } = await service.call("profiles/attach", player);
+  const { profile } = await service.call("profiles/attach", { ...player, ...saved });
   const { alias } = await service.call("world/enroll", { profile, ...choice });
   const start = async (startLevel = 1, status = 200) =>
     (await service.call("world/attempt", { profile, startLevel }, status)).attempt;

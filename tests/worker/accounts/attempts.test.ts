@@ -4,8 +4,71 @@ import assert from "node:assert/strict";
 import { adult, install, player } from "./accountFixture.ts";
 import { ranked } from "./worldFixture.ts";
 
-test("only acknowledged competitive stacks unlock starts, including the last partial stack", async (t) => {
-  const { start, call, run, key } = await ranked(t);
+for (const [best, reachedLevel, limit] of [
+  [29, 1, 1],
+  [30, 1, 2],
+  [119, 1, 4],
+  [120, 1, 5],
+  [120, 5, 5],
+  [0, 334, 334],
+  [9990, 1, 334],
+  [9999, 1, 334],
+]) {
+  test(`private best ${best} and reached level ${reachedLevel} allow level ${limit} without publishing history`, async (t) => {
+    const { call, profile, start, run } = await ranked(t, { best, reachedLevel });
+    const status = await call("world/status", { profile });
+    assert.equal(status.best, null);
+    assert.equal(status.maxStart, limit);
+    assert.deepEqual((await call("world/standings", { profile })).top, []);
+    await start(limit + 1, 422);
+    const score = 30 * (limit - 1);
+    const turn = await run(score, 0, limit);
+    assert.deepEqual(await call("world/submit", turn), {
+      attempt: turn.attempt,
+      best: score,
+      maxStart: limit,
+    });
+  });
+}
+
+test("only committed saves authorize starts and receipts capture progress at acceptance", async (t) => {
+  const { call, profile, start, run } = await ranked(t, { best: 0 });
+  const edit = { profile, revision: 1, rules: 1, best: 149 };
+  await call("profiles/preview", edit);
+  await start(5, 422);
+  await call("saves", { ...edit, progress: 6, operation: "invalid" }, 422);
+  await start(5, 422);
+  const turn = await run(3, 0);
+  await call("saves", { ...edit, operation: "save" });
+  const receipt = await call("world/submit", turn);
+  assert.deepEqual(receipt, { attempt: turn.attempt, best: 3, maxStart: 5 });
+  await call("world/submit", await run(150, 2500, 5));
+  await call("saves", { ...edit, revision: 2, reachedLevel: 8, operation: "later" });
+  assert.deepEqual(await call("world/submit", turn), receipt);
+  const current = await call("world/status", { profile });
+  assert.equal(current.best, 150);
+  assert.equal(current.maxStart, 8);
+  await start(8);
+});
+
+test("issuance rejects foreign profiles, supplied limits and lost ownership inside the batch", async (t) => {
+  const { call, profile, start, env, sql } = await ranked(t);
+  const other = await install(env.DB);
+  other.config.WORLD = "on";
+  const { account } = await other.create();
+  const request = { profile, startLevel: 3 };
+  await other.call("world/attempt", request, 404);
+  await call("world/attempt", { ...request, maxStart: 3 }, 422);
+  sql.exec(`CREATE TRIGGER transfer BEFORE INSERT ON account_checks BEGIN
+    UPDATE profiles SET account=(SELECT id FROM accounts WHERE id<>profiles.account);
+  END`);
+  await start(3, 409);
+  assert.equal(sql.prepare("SELECT count(*) n FROM world_attempts").get()?.n, 0);
+  assert.notEqual(sql.prepare("SELECT account FROM profiles").get()?.account, account);
+});
+
+test("accepted public scores independently unlock starts through the last partial stack", async (t) => {
+  const { start, call, run, key } = await ranked(t, { best: 0 });
   const { refresh } = await call("auth/recover", { key });
   for (const level of [0, 1.5, 2, 335]) await start(level, 422);
   const first = await run(29, 0);
