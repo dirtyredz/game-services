@@ -9,7 +9,7 @@ Report to Skippy (`report_to_skippy` / `ask_skippy`), not the owner. This update
 
 ## Waiting
 
-- Meaning of "parents change names": Skippy put it to the owner (`starsling-parent-rename-meaning-1228`). Build nothing until answered. No rename exists for any automatic name today.
+- "Parents change names" is answered (2026-12-28): build nothing. See [DECISIONS](../DECISIONS.md).
 - Accounts-on staging: Google sign-in clients (owner). Cloudflare token narrowing (owner).
 
 ## Follow-ups

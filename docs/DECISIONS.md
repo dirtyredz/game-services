@@ -38,3 +38,7 @@ Adapted the enrollment files from the same import, checked against Star Sling `4
 ## World alias stability and under-13 removal (dk-8403ce11)
 
 The alias is derived from the profile ID. Derivation alone cannot guarantee the same name after withdrawal, because another profile can draw it meanwhile, so a withdrawn row keeps its name reserved and hidden. It shares the `reset_alias` column (`moderated|held`) to avoid a migration and the deploy gate change one would need. The under-13 correction and erasure release the name. Age belongs to the installation, not a profile, so a correction to under 13 removes World data for every profile of the account that installation last signed in to. It does nothing when the installation was already under 13, or has no session row (explicit sign-out or revocation).
+
+## No parent rename and no name reroll (owner, 2026-12-28)
+
+Build nothing for "parents change names" (Mailbox `starsling-parent-rename-meaning-1228`): no parent rename and no "another random name" button. Public World names stay automatic and under-13s have none. Kids' names are visible only on family boards. There, a name changes only by removing and adding it again, which loses the score history.
