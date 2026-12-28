@@ -22,6 +22,20 @@ function simulate(exported, apply) {
     requireSafe(apply || !todo.length, "Final export has pending migrations");
     const read = () => snapshot(tableNames(query), query);
     const before = read();
+    const records = () =>
+      Object.keys(before.counts).map((table) =>
+        query("SELECT * FROM " + table)
+          .map((row) => {
+            if (table === "world_attempts") row.accepted_saved_level ??= null;
+            return JSON.stringify(row, Object.keys(row).sort());
+          })
+          .sort(),
+      );
+    const original = todo.every(
+      (name) => name === "0011_world_receipt_level.sql",
+    )
+      ? records()
+      : null;
     for (const name of todo) {
       db.exec(String(files[name]));
       db.prepare("INSERT INTO d1_migrations(name) VALUES (?)").run(name);
@@ -32,6 +46,7 @@ function simulate(exported, apply) {
       "Invalid migrated database",
     );
     const after = read();
+    query("SELECT accepted_saved_level FROM world_attempts LIMIT 0");
     query(
       "SELECT reached_level,owned_ids,background,launcher,balloons FROM profiles LIMIT 0",
     );
@@ -39,19 +54,30 @@ function simulate(exported, apply) {
       isDeepStrictEqual(before.tables, after.tables),
       "Family inventory changed during migration",
     );
-    requireSafe(
-      Object.values(after.counts).every((n) => n === 0),
-      "Unexpected account or World records",
-    );
-    return { todo, after };
+    const migrated = records();
+    if (original)
+      requireSafe(
+        isDeepStrictEqual(original, migrated),
+        "Account or World records changed during migration",
+      );
+    else
+      requireSafe(
+        Object.values(after.counts).every((n) => n === 0),
+        "Unexpected account or World records",
+      );
+    return { todo, after, migrated };
   } finally {
     db.close();
   }
 }
 export function rehearse(exported, final) {
-  const { todo, after } = simulate(exported, true);
+  const { todo, after, migrated } = simulate(exported, true);
   if (final !== undefined) {
-    const last = simulate(final, false).after;
+    const { after: last, migrated: finalRecords } = simulate(final, false);
+    requireSafe(
+      isDeepStrictEqual(migrated, finalRecords),
+      "Unexpected account or World differences",
+    );
     requireSafe(
       isDeepStrictEqual(last.migrations, after.migrations) &&
         isDeepStrictEqual(last.tables, after.tables),

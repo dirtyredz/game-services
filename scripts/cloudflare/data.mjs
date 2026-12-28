@@ -103,11 +103,17 @@ const world = ["world_entries", "world_attempts", "world_reports"];
 const blocks = ["world_blocks"];
 const ledger = (query) => query("SELECT name FROM d1_migrations ORDER BY id");
 // Without these columns account routes answer 503, yet every deploy probe passes.
-export function requireProgress(query) {
+export function requireProgress(query, worldMode) {
+  const applied = ledger(query).map((row) => row.name);
   requireSafe(
-    ledger(query).some((r) => r.name === "0010_star_sling_progress.sql"),
+    applied.includes("0010_star_sling_progress.sql"),
     "Accounts require migration 0010_star_sling_progress.sql; migrate first",
   );
+  if (worldMode === "on")
+    requireSafe(
+      applied.includes("0011_world_receipt_level.sql"),
+      "World requires migration 0011_world_receipt_level.sql; migrate first",
+    );
 }
 export function inventory(present, query) {
   const found = snapshot(present, query);

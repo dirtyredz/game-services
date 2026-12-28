@@ -155,7 +155,7 @@ export async function run(
         remote(["d1", "export", target.name, "--remote", "--output=" + file]),
       );
     if (verb === "deploy") {
-      if (plan.accounts === "star-sling") requireProgress(rows);
+      if (plan.accounts === "star-sling") requireProgress(rows, plan.world);
       await deploy(plan, work, (args) => launch(work, args), api, request);
     }
     if (verb === "moderate") return runModeration(plan.args, rows);

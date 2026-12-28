@@ -423,7 +423,7 @@ test("account deployments select the target audience and verify the served mode 
   async function release(
     world,
     change = (vars) => vars,
-    applied = "0010_star_sling_progress.sql",
+    applied = ["0010_star_sling_progress.sql", "0011_world_receipt_level.sql"],
   ) {
     const routes = [];
     let served = [db, plain("BOARD_SHARING", "family"), plain("WORLD", "off")];
@@ -467,7 +467,7 @@ test("account deployments select the target audience and verify the served mode 
       if (command[1] === "list") return JSON.stringify([staging]);
       if (command[0] === "d1")
         return JSON.stringify([
-          { success: true, results: [{ name: applied }] },
+          { success: true, results: applied.map((name) => ({ name })) },
         ]);
       const toml = readFileSync(file, "utf8");
       assert.ok(toml.includes('GOOGLE_STAR_SLING = "' + stage + '"'));
@@ -489,11 +489,16 @@ test("account deployments select the target audience and verify the served mode 
       ["/v3/eligibility", "math-hyperdrive"],
     ]);
   }
-  await release("off");
+  const accountsOnly = ["0010_star_sling_progress.sql"];
+  await release("off", undefined, accountsOnly);
+  await assert.rejects(
+    release("on", () => assert.fail("uploaded"), accountsOnly),
+    /migration 0011/,
+  );
   await release("on");
   // A D1 without the progress columns passes every probe, so refuse it first.
   await assert.rejects(
-    release("off", () => assert.fail("uploaded"), "0009_world.sql"),
+    release("off", () => assert.fail("uploaded"), ["0009_world.sql"]),
     /migration 0010/,
   );
   for (const change of [
