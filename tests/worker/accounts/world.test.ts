@@ -44,7 +44,14 @@ for (const [restriction, consent] of [
     if (restriction === "off") config.WORLD = "off";
     await call("eligibility", consent);
     await call("auth/recover", { key });
-    await call("saves", { profile, revision: 1, operation: "edit", picture: 0, best: 61, rules: 1 });
+    await call("saves", {
+      profile,
+      revision: 1,
+      operation: "edit",
+      picture: 0,
+      best: 61,
+      rules: 1,
+    });
     await call("auth/sign-out");
     await call("auth/recover", { key });
     assert.equal((await call("profiles")).profiles[0].picture, 0);
@@ -119,6 +126,8 @@ for (const [scope, route] of Object.entries(routes)) {
     const block = sql.prepare("INSERT INTO world_blocks VALUES('star-sling',?,?)");
     block.run(profile, reporter);
     await other.call("world/block", { profile: reporter, target: alias });
+    await call("world/blocked", { profile: reporter }, 404);
+    await call("world/unblock", { profile: reporter, target: alias }, 404);
     sql.prepare("UPDATE profiles SET owned_ids=? WHERE id=?").run('[ "ice" ]', profile);
     config.WORLD = "off";
     await call("world/standings", { profile }, 503);

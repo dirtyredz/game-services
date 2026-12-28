@@ -152,6 +152,14 @@ class WorldClient internal constructor(private val client: AccountClient, privat
         valid(call("world/block", mapOf("profile" to profile, "target" to target.alias))["blocked"] == true)
     }
 
+    suspend fun blocked(profile: String): List<String> = use {
+        call("world/blocked", mapOf("profile" to profile)).rows("blocked").map { it.string("alias") }
+    }
+
+    suspend fun unblock(profile: String, target: String) = use {
+        valid(call("world/unblock", mapOf("profile" to profile, "target" to target))["blocked"] == false)
+    }
+
     suspend fun report(profile: String, target: RankedPlayer, reason: ReportReason) = use {
         valid(
             call(

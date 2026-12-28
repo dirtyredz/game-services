@@ -4,7 +4,7 @@ import { leaders, own } from "../../../src/worker/world/ranking.ts";
 import { ranked, choice } from "./worldFixture.ts";
 
 test("indexed top 100, stable ties across the cutoff and exact own competition rank", async (t) => {
-  const { call, profile, sql, run, alias } = await ranked(t);
+  const { call, profile, sql, run, alias, key } = await ranked(t);
   await call("world/submit", await run(0, 0));
   assert.deepEqual((await call("world/standings", { profile })).own, {
     alias,
@@ -59,6 +59,16 @@ test("indexed top 100, stable ties across the cutoff and exact own competition r
   assert.deepEqual(filtered.top, tied.top.slice(1));
   assert.deepEqual(filtered.own, tied.own);
   assert.deepEqual((await call("world/standings", { profile: "p1" })).top, tied.top);
+  await call("auth/sign-out");
+  await call("auth/recover", { key });
+  assert.deepEqual(await call("world/blocked", { profile: "p1" }), { blocked: [] });
+  await call("world/unblock", { ...block, profile: "p1" });
+  assert.deepEqual(await call("world/blocked", { profile }), { blocked: [{ alias: "A000" }] });
+  assert.deepEqual(await call("world/unblock", block), { blocked: false });
+  await call("world/unblock", block);
+  assert.deepEqual(await call("world/blocked", { profile }), { blocked: [] });
+  assert.deepEqual(await call("world/standings", { profile }), tied);
+  await call("world/block", block);
   await call("world/block", { profile: "p0", target: alias });
   await call("world/withdraw", { profile });
   assert.deepEqual(sql.prepare("SELECT * FROM world_blocks").all(), []);

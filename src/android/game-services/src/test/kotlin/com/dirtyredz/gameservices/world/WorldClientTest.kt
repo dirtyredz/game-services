@@ -126,6 +126,10 @@ class WorldClientTest {
 
                     "/v3/world/block" -> mapOf("blocked" to true)
 
+                    "/v3/world/blocked" -> mapOf("blocked" to listOf(mapOf("alias" to "Gold Star 0")))
+
+                    "/v3/world/unblock" -> mapOf("blocked" to false)
+
                     "/v3/world/report" -> mapOf("reported" to true)
 
                     "/v3/world/withdraw" -> mapOf("withdrawn" to true)
@@ -171,6 +175,12 @@ class WorldClientTest {
         assertEquals(1L, board.top.last().rank)
         assertFalse(storage.read().toString().contains("Gold Star"))
         world.block("p", board.top.first())
+        assertEquals(mapOf("profile" to "p", "target" to "Gold Star 0"), requests.last().second)
+        val blocked = world.blocked("p")
+        assertEquals(listOf("Gold Star 0"), blocked)
+        assertEquals(mapOf("profile" to "p"), requests.last().second)
+        assertFalse(storage.read().toString().contains("Gold Star"))
+        world.unblock("p", blocked.single())
         assertEquals(mapOf("profile" to "p", "target" to "Gold Star 0"), requests.last().second)
         world.report("p", board.top.first(), ReportReason.Score)
         assertEquals(

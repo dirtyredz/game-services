@@ -111,21 +111,37 @@ export async function world(ctx: Session, path: string, body: Body) {
       return submit(ctx, entry, body);
     case "/v3/world/standings":
       return standings(ctx, entry);
+    case "/v3/world/blocked": {
+      const results = await db.batch<{ alias: string }>([
+        ...active(ctx),
+        ...entry.guard,
+        db
+          .prepare(
+            `SELECT w.alias FROM world_blocks b
+ JOIN world_entries w ON w.game=b.game AND w.profile=b.target
+ WHERE b.game=? AND b.viewer=? AND w.alias IS NOT NULL AND w.best IS NOT NULL
+ ORDER BY w.alias`,
+          )
+          .bind(game, profile),
+      ]);
+      return { blocked: results.at(-1)!.results };
+    }
     case "/v3/world/block":
+    case "/v3/world/unblock":
     case "/v3/world/report": {
-      const block = path === "/v3/world/block";
+      const report = path === "/v3/world/report";
       const { target, reason } = body;
       if (
         typeof target !== "string" ||
         target === row.alias ||
-        (block
-          ? Object.keys(body).length !== 2
-          : typeof reason !== "string" ||
+        (report
+          ? typeof reason !== "string" ||
             !["alias", "score"].includes(reason) ||
-            Object.keys(body).length !== 3)
+            Object.keys(body).length !== 3
+          : Object.keys(body).length !== 2)
       )
         return 422;
-      await db.batch([
+      const guard = [
         ...active(ctx),
         ...entry.guard,
         ...check(
@@ -134,7 +150,24 @@ export async function world(ctx: Session, path: string, body: Body) {
           game,
           target,
         ),
-        block
+      ];
+      if (report) {
+        await db.batch([
+          ...guard,
+          db
+            .prepare(
+              `INSERT INTO world_reports(game,target,reporter,reason,created)
+ SELECT game,profile,?,?,? FROM world_entries WHERE game=? AND alias=?
+ ON CONFLICT DO NOTHING`,
+            )
+            .bind(profile, reason, ctx.now, game, target),
+        ]);
+        return { reported: true };
+      }
+      const blocked = path === "/v3/world/block";
+      await db.batch([
+        ...guard,
+        blocked
           ? db
               .prepare(
                 `INSERT INTO world_blocks(game,viewer,target)
@@ -144,13 +177,12 @@ export async function world(ctx: Session, path: string, body: Body) {
               .bind(profile, game, target)
           : db
               .prepare(
-                `INSERT INTO world_reports(game,target,reporter,reason,created)
- SELECT game,profile,?,?,? FROM world_entries WHERE game=? AND alias=?
- ON CONFLICT DO NOTHING`,
+                `DELETE FROM world_blocks WHERE game=? AND viewer=?
+ AND target=(SELECT profile FROM world_entries WHERE game=? AND alias=?)`,
               )
-              .bind(profile, reason, ctx.now, game, target),
+              .bind(game, profile, game, target),
       ]);
-      return block ? { blocked: true } : { reported: true };
+      return { blocked };
     }
     default:
       return 404;

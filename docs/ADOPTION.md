@@ -198,6 +198,8 @@ changes, `AccountUnavailable`, `RecoveryRequired`, rejection or service switch-o
    A new login ends them. Never unlock from a pending score or personal save.
 4. Render `standings(profile).top` in order with server ranks and show the nullable
    `own` row even outside the page. Use `report(profile, row, ReportReason.Alias)`
-   or `ReportReason.Score` for another player. Use `block(profile, row)` and refresh standings to hide them. Confirm `withdraw(profile)` before
+   or `ReportReason.Score` for another player. Use `block(profile, row)` and refresh standings to hide them.
+   Fetch `blocked(profile)` after signing back in to show the private list of aliases.
+   Call `unblock(profile, alias)` and refresh standings to undo a block. Confirm `withdraw(profile)` before
    clearing that entry and its attempts. Rejoining starts over. Withdraw before
    disabling device permission if the player also wants their entry removed.

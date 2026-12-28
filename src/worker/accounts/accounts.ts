@@ -69,7 +69,8 @@ export async function accounts(
   }
   const current = await session(ctx, request);
   if (!current) return 401;
-  const worldDenied = env.WORLD !== "on" ? 503 : !current.world || game !== "star-sling" ? 403 : null;
+  const worldDenied =
+    env.WORLD !== "on" ? 503 : !current.world || game !== "star-sling" ? 403 : null;
   if (path.startsWith("/v3/world/")) return worldDenied ?? world(current, path, body);
   switch (path) {
     case "/v3/accounts/devices":
