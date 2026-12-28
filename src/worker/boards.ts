@@ -1,4 +1,5 @@
-import { allowed, hash, type Device } from "./access.ts";
+import { hash, type Device } from "./access.ts";
+import { allowed } from "./rateLimits.ts";
 import { jsonBody } from "./requestBody.ts";
 
 export const termsVersion = 1;

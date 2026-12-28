@@ -9,6 +9,7 @@ import {
   Refusal,
 } from "./targets.mjs";
 import { moderate, runModeration } from "./moderate.mjs";
+import { worldBatch, runWorld } from "./world.mjs";
 import {
   backup,
   bookmark,
@@ -28,6 +29,11 @@ export function parse(argv) {
   const target = args[0] === "staging" ? (args.shift(), staging) : live;
   const verb = args.shift();
   const plan = { target, execute, verb };
+  if (verb === "world") {
+    plan.batch = worldBatch(args);
+    plan.args = args;
+    return plan;
+  }
   if (verb === "moderate") {
     moderate(args, "preview");
     plan.args = args;
@@ -94,7 +100,7 @@ export async function run(
     const label = [
       target.name,
       verb,
-      plan.args?.[0],
+      verb === "world" ? plan.args.join(" ") : plan.args?.[0],
       plan.version,
       sharing,
       plan.accounts && "ACCOUNTS=" + plan.accounts,
@@ -139,6 +145,7 @@ export async function run(
       return results.at(-1).results;
     };
     database(target, json(["list"]));
+    if (verb === "world") return runWorld(plan, api);
     if (verb === "create")
       return "Verified existing " + target.name + " " + target.uuid;
     if (verb === "bookmark")

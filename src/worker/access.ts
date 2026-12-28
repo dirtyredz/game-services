@@ -1,3 +1,5 @@
+import { allowed } from "./rateLimits.ts";
+
 export async function hash(value: string) {
   const bytes = await crypto.subtle.digest(
     "SHA-256",
@@ -6,25 +8,6 @@ export async function hash(value: string) {
   return Array.from(new Uint8Array(bytes), (b) =>
     b.toString(16).padStart(2, "0"),
   ).join("");
-}
-
-export async function allowed(
-  db: D1Database,
-  bucket: string,
-  minute: number,
-  limit: number,
-  window = 1,
-) {
-  return !!(await db
-    .prepare(
-      `
-    INSERT INTO limits_by_window VALUES (?, ?, 1)
-    ON CONFLICT(bucket) DO UPDATE SET hits = hits + 1
-    WHERE hits < ? RETURNING hits
-  `,
-    )
-    .bind(minute + ":" + bucket, minute + window, limit)
-    .first());
 }
 
 export async function access(
@@ -87,10 +70,6 @@ export type Device = {
 };
 export async function expire(db: D1Database) {
   const now = Math.floor(Date.now() / 1000);
-  await db
-    .prepare("DELETE FROM limits_by_window WHERE expires <= ?")
-    .bind(Math.floor(now / 60))
-    .run();
   await db
     .prepare(
       `DELETE FROM devices WHERE revoked=0 AND last_seen < ?

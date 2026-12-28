@@ -1,4 +1,5 @@
-import { namedBody, publish, scoreSource, type Member } from "./names.ts";
+import { namedBody, publish, type Member } from "./names.ts";
+import { scoreSource } from "./scoreStore.ts";
 
 export async function addName(
   db: D1Database,

@@ -1,5 +1,6 @@
 import { memberSql, termsVersion } from "./boards.ts";
 import { jsonBody } from "./requestBody.ts";
+import { scoreSource } from "./scoreStore.ts";
 
 export type Member = { id: number; board: number };
 
@@ -42,12 +43,6 @@ export function acceptable(name: string, family: boolean) {
   return !/admin|moderator|oficial|suport|starsling|developer|gmail|email|comcast|hotmail|yaho|dotcom|http|snapchat|tiktok|instagram|discord|whatsap|phone|calme|textme|^dme|^adme|^(john|jane)(doe|smith)$|^mynameis/.test(
     folded,
   );
-}
-
-export function scoreSource(board: number) {
-  return board === 0
-    ? "shot_scores"
-    : "(SELECT * FROM board_scores WHERE board=" + board + ")";
 }
 
 export function activeNames(board: number) {
