@@ -28,7 +28,7 @@ docs/
   enforce installation and account scope, `credentials.ts` and `google.ts` handle proofs, `saves.ts`
   and `progress.ts` own profiles, `erasure.ts` owns deletion and `support.ts` serves public request
   forms. Its tests are in `tests/worker/accounts/`. `world/` owns opt-in, aliases, ranked attempts and
-  standings. The files beside them serve v2 Family; `pictures.ts` also publishes account profiles to a
+  standings. The files beside them serve v2 Family (`scoreStore.ts` alone chooses the score table); `pictures.ts` also publishes account profiles to a
   roster. `starSlingRules.ts` is the one definition of score and level rules. See `docs/API.md`.
 - `src/android/` is a standalone Gradle build. Its `game-services/` module holds the headless
   Kotlin library in `src/main/kotlin/` and JVM tests in `src/test/kotlin/`.
