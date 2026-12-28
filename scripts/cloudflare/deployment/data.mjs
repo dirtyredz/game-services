@@ -75,6 +75,7 @@ export function bookmark(result) {
   return result.bookmark;
 }
 
+export const familyProgress = "0012_family_progress.sql";
 const family = [
   "scores",
   "shot_scores",
@@ -103,17 +104,22 @@ const world = ["world_entries", "world_attempts", "world_reports"];
 const blocks = ["world_blocks"];
 const ledger = (query) => query("SELECT name FROM d1_migrations ORDER BY id");
 // Without these columns account routes answer 503, yet every deploy probe passes.
-export function requireProgress(query, worldMode) {
+export function requireProgress(query, accountMode, worldMode) {
   const applied = ledger(query).map((row) => row.name);
-  requireSafe(
-    applied.includes("0010_star_sling_progress.sql"),
-    "Accounts require migration 0010_star_sling_progress.sql; migrate first",
-  );
+  if (accountMode === "star-sling")
+    requireSafe(
+      applied.includes("0010_star_sling_progress.sql"),
+      "Accounts require migration 0010_star_sling_progress.sql; migrate first",
+    );
   if (worldMode === "on")
     requireSafe(
       applied.includes("0011_world_receipt_level.sql"),
       "World requires migration 0011_world_receipt_level.sql; migrate first",
     );
+  requireSafe(
+    applied.includes(familyProgress),
+    "Family requires migration 0012_family_progress.sql; migrate first",
+  );
 }
 export function inventory(present, query) {
   const found = snapshot(present, query);
@@ -152,7 +158,7 @@ export function snapshot(present, query) {
     };
   };
   const tables = Object.fromEntries(
-    family.map((table) => [table, digest(table)]),
+    [...family, "family_progress"].map((table) => [table, digest(table)]),
   );
   const counts = Object.fromEntries(
     [...accounts, ...world, ...blocks].map((table) => [
@@ -246,18 +252,22 @@ export function remaining(files, isStaging, query) {
       family.every((t) => t === "family_names" || tables.includes(t)),
       "Incomplete Family schema",
     );
-  requireSafe(
-    applied(roster) === tables.includes("family_names"),
-    "Roster history mismatch",
-  );
-  if (applied(roster)) {
-    const normalize = (sql) => sql.replace(/[\s;"]/g, "").toLowerCase();
+  const normalize = (sql) => sql.replace(/[\s;"]/g, "").toLowerCase();
+  for (const [file, table, label] of [
+    [roster, "family_names", "Roster"],
+    [familyProgress, "family_progress", "Family progress"],
+  ]) {
     requireSafe(
-      normalize(
-        query("SELECT sql FROM sqlite_master WHERE name='family_names'")[0].sql,
-      ) === normalize(String(files[roster])),
-      "Unexpected roster schema",
+      applied(file) === tables.includes(table),
+      label + " history mismatch",
     );
+    if (applied(file))
+      requireSafe(
+        normalize(
+          query(`SELECT sql FROM sqlite_master WHERE name='${table}'`)[0].sql,
+        ) === normalize(String(files[file])),
+        "Unexpected " + label.toLowerCase() + " schema",
+      );
   }
   for (const [file, group] of [
     ["0008_accounts.sql", accounts],

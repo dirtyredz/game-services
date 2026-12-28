@@ -20,7 +20,7 @@ export async function erase(ctx: Session, scope: "profile" | "game" | "account",
   }
   const profiles = "SELECT id FROM profiles WHERE " + filter;
   const entries = `SELECT board,canonical FROM profile_entries WHERE profile IN (${profiles})`;
-  for (const table of ["player_pictures", "name_reports"]) {
+  for (const table of ["player_pictures", "name_reports", "family_progress"]) {
     steps.push(
       db.prepare(`DELETE FROM ${table} WHERE (board,canonical) IN (${entries})`).bind(...args),
     );

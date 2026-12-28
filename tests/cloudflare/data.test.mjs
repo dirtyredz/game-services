@@ -24,7 +24,7 @@ import {
   staging,
   root,
 } from "../../scripts/cloudflare/deployment/targets.mjs";
-import { moderate } from "../../scripts/cloudflare/moderate.mjs";
+import { moderate, runModeration } from "../../scripts/cloudflare/moderate.mjs";
 
 const ref = commit();
 test("actual migrations, ordered prefix, pinned rebuild and production floor", async () => {
@@ -113,6 +113,33 @@ test("board operations fail closed on old schema and tombstone after F2", async 
     db.close();
   }
 });
+test("operator removes a player with and without the progress table", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    const remove = () =>
+      runModeration(["remove", "0", "617661"], (sql) => {
+        if (sql.startsWith("SELECT")) return db.prepare(sql).all();
+        db.exec(sql);
+        return [];
+      });
+    for (const name of readdirSync("db/migrations").sort()) {
+      if (name.startsWith("0012")) {
+        db.exec("INSERT INTO family_names VALUES(0,'ava','Ava')");
+        remove();
+        assert.equal(db.prepare("SELECT * FROM family_names").get(), undefined);
+      }
+      db.exec(readFileSync(join("db/migrations", name), "utf8"));
+    }
+    db.exec(
+      "DELETE FROM removed_names; INSERT INTO family_names VALUES(0,'ava','Ava'); INSERT INTO family_progress VALUES(0,'ava',3,'[]')",
+    );
+    remove();
+    assert.equal(db.prepare("SELECT * FROM family_progress").get(), undefined);
+  } finally {
+    db.close();
+  }
+});
+
 test("Raw picture digest and strict bookmark", () => {
   const rows = [
     { canonical: "b", picture_id: 2 },

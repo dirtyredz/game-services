@@ -47,16 +47,13 @@ export async function moderate(
  AND ${active} RETURNING board`,
       )
       .bind(board, key, id, board, termsVersion, key),
-    db
-      .prepare(
-        `DELETE FROM player_pictures WHERE board=? AND canonical=? AND ${removed}`,
-      )
-      .bind(board, key, board, key),
-    db
-      .prepare(
-        `DELETE FROM family_names WHERE board=? AND canonical=? AND ${removed}`,
-      )
-      .bind(board, key, board, key),
+    ...["player_pictures", "family_names", "family_progress"].map((table) =>
+      db
+        .prepare(
+          `DELETE FROM ${table} WHERE board=? AND canonical=? AND ${removed}`,
+        )
+        .bind(board, key, board, key),
+    ),
     scoreRemoval(db, board, key, removed, board, key),
   ]);
   return marked.results.length ? { removed: true } : 403;

@@ -23,9 +23,12 @@ export function runModeration(args, query) {
       boards === tables.includes("board_scores"),
     "Incomplete board schema",
   );
-  return JSON.stringify(query(moderate(args, boards)), fields);
+  return JSON.stringify(
+    query(moderate(args, boards, tables.includes("family_progress"))),
+    fields,
+  );
 }
-export function moderate(args, boards = false) {
+export function moderate(args, boards = false, progress = false) {
   const [action, ...params] = args;
   const number = (value) =>
     /^(0|[1-9][0-9]*)$/.test(value) && Number.isSafeInteger(Number(value));
@@ -78,6 +81,9 @@ export function moderate(args, boards = false) {
         (boards === true || action === "remove"
           ? `INSERT INTO removed_names(board,canonical) SELECT ${board}, canonical FROM (${names})
  WHERE ${match} ON CONFLICT DO NOTHING;`
+          : "") +
+        (progress
+          ? `DELETE FROM family_progress WHERE board=${board} AND ${match};`
           : "") +
         `
  DELETE FROM family_names WHERE board=${board} AND ${match};
