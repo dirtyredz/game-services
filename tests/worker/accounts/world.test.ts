@@ -204,6 +204,37 @@ test("a withdrawn alias stays hidden and reserved for its profile", async (t) =>
   assert.equal((await call("world/enroll", { profile, ...choice })).alias, alias);
 });
 
+test("an enrollment that read before a withdrawal cannot replace the reserved alias", async (t) => {
+  const { call, sql, env, key, profile } = await ranked(t);
+  // Not the first draw, as after a collision, so a stale enrollment would write another name.
+  const alias = "Violet Rocket 277";
+  sql.prepare("UPDATE world_entries SET alias=?").run(alias);
+  const second = await install(env.DB);
+  second.config.WORLD = "on";
+  await second.call("eligibility", adult);
+  await second.call("auth/recover", { key });
+
+  const prepare = env.DB.prepare.bind(env.DB);
+  let paused = false;
+  t.mock.method(env.DB, "prepare", (query: string) => {
+    const statement = prepare(query);
+    if (paused || !query.includes("AS marker")) return statement;
+    paused = true;
+    return {
+      bind: (...args: unknown[]) => ({
+        first: async () => {
+          const row = await statement.bind(...args).first();
+          await second.call("world/withdraw", { profile });
+          return row;
+        },
+      }),
+    };
+  });
+  await call("world/enroll", { profile, ...choice }, 409);
+  assert.equal(paused, true);
+  assert.equal((await call("world/enroll", { profile, ...choice })).alias, alias);
+});
+
 test("an under-13 correction clears a withdrawn entry but keeps a moderation marker", async (t) => {
   const { call, sql, profile, key, alias } = await ranked(t);
   const rows = () => sql.prepare("SELECT alias,reset_alias FROM world_entries").all();

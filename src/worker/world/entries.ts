@@ -23,7 +23,8 @@ export function claimAlias(
  ON CONFLICT(game,alias) DO NOTHING
  ON CONFLICT(game,profile) DO UPDATE SET alias=excluded.alias,picture=excluded.picture,
  reset_alias=${released}
- WHERE alias IS NULL AND suspended=0 AND reset_alias IS NOT excluded.alias`,
+ WHERE alias IS NULL AND suspended=0 AND reset_alias IS NOT excluded.alias
+ AND (coalesce(instr(reset_alias,'|'),0)=0 OR reset_alias LIKE '%|'||excluded.alias)`,
     )
     .bind(game, profile, alias, picture, game, profile, alias);
 }
