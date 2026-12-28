@@ -5,14 +5,6 @@ import java.io.IOException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
-data class AliasChoice(val color: Int, val objectIndex: Int, val number: Int) {
-    internal fun body(): Fields {
-        require(color >= 0 && objectIndex >= 0 && number in 0..999)
-        return mapOf("color" to color, "object" to objectIndex, "number" to number)
-    }
-}
-
-data class AliasPreview(val colors: List<String>, val objects: List<String>, val choice: AliasChoice, val alias: String)
 data class Enrollment(val alias: String, val picture: Int)
 data class WorldStatus(val enrolled: Boolean, val alias: String?, val picture: Int?, val best: Int?, val maxStart: Int)
 class RankedAttempt internal constructor(
@@ -42,10 +34,6 @@ private fun Fields.int(key: String, range: IntRange): Int {
     valid(value >= range.first && value <= range.last)
     return value.toInt()
 }
-
-private fun Fields.words(key: String) = (get(key) as? List<*>)?.map {
-    it as? String ?: throw IOException("Invalid word")
-} ?: throw IOException("Missing words")
 
 private fun Fields.maxStart(best: Int?): Int {
     val level = int("maxStart", 1..334)
@@ -79,24 +67,12 @@ class WorldClient internal constructor(private val client: AccountClient, privat
         block().also { requireWorld() }
     }
 
-    suspend fun preview(choice: AliasChoice? = null): AliasPreview = use {
-        val result = call("world/preview", choice?.body() ?: emptyMap())
-        val colors = result.words("colors")
-        val objects = result.words("objects")
-        val selected = result["choice"].fields()
-        val actual = AliasChoice(
-            selected.int("color", colors.indices),
-            selected.int("object", objects.indices),
-            selected.int("number", 0..999)
+    suspend fun enroll(profile: String, revision: Long, picture: Int, optIn: Boolean): Enrollment = use {
+        require(optIn && revision > 0 && picture in 0..17)
+        val result = call(
+            "world/enroll",
+            mapOf("profile" to profile, "revision" to revision, "picture" to picture, "optIn" to true)
         )
-        valid(choice == null || actual == choice)
-        AliasPreview(colors, objects, actual, result.string("alias"))
-    }
-
-    suspend fun enroll(profile: String, choice: AliasChoice, picture: Int, optIn: Boolean): Enrollment = use {
-        require(optIn && picture in 0..17)
-        val result =
-            call("world/enroll", choice.body() + mapOf("profile" to profile, "picture" to picture, "optIn" to true))
         valid(result.number("picture") == picture.toLong())
         Enrollment(result.string("alias"), picture)
     }
@@ -170,6 +146,10 @@ class WorldClient internal constructor(private val client: AccountClient, privat
         val top = result.rows("top")
         valid(top.size <= 100 && "own" in result)
         Standings(top.map { it.player() }, result["own"]?.fields()?.player())
+    }
+
+    suspend fun block(profile: String, target: RankedPlayer) = use {
+        valid(call("world/block", mapOf("profile" to profile, "target" to target.alias))["blocked"] == true)
     }
 
     suspend fun report(profile: String, target: RankedPlayer, reason: ReportReason) = use {

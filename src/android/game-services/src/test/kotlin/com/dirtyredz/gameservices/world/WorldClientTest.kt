@@ -33,7 +33,6 @@ class WorldClientTest {
     private var accountStatus: Int? = null
     private var restrictDuringRead = false
     private val requests = mutableListOf<Pair<String, Fields>>()
-    private val choice = mapOf("color" to 0, "object" to 1, "number" to 7)
     private val alias = "Blue Star 007"
 
     private fun session(): Fields = mapOf(
@@ -77,13 +76,6 @@ class WorldClientTest {
                 requireNotNull(body)
                 requests.add(path to body)
                 when (path) {
-                    "/v3/world/preview" -> mapOf(
-                        "colors" to listOf("Blue"),
-                        "objects" to listOf("Comet", "Star"),
-                        "choice" to choice,
-                        "alias" to alias
-                    )
-
                     "/v3/world/enroll" -> {
                         enrolled = true
                         mapOf("alias" to alias, "picture" to 3)
@@ -132,6 +124,8 @@ class WorldClientTest {
                         )
                     }
 
+                    "/v3/world/block" -> mapOf("blocked" to true)
+
                     "/v3/world/report" -> mapOf("reported" to true)
 
                     "/v3/world/withdraw" -> mapOf("withdrawn" to true)
@@ -162,15 +156,13 @@ class WorldClientTest {
         val world = start().world
         enrolled = false
         assertFalse(world.status("p").enrolled)
-        val roll = world.preview()
-        assertTrue(requests.last().second.isEmpty())
-        assertEquals("Star", roll.objects[roll.choice.objectIndex])
-        assertEquals(alias, world.preview(roll.choice).alias)
-        assertEquals(choice, requests.last().second)
-        refused<IllegalArgumentException> { world.enroll("p", roll.choice, 3, false) }
+        refused<IllegalArgumentException> { world.enroll("p", 2L, 3, false) }
         assertFalse(enrolled)
-        assertEquals(Enrollment(alias, 3), world.enroll("p", roll.choice, 3, true))
-        assertEquals(choice + mapOf("profile" to "p", "picture" to 3, "optIn" to true), requests.last().second)
+        assertEquals(Enrollment(alias, 3), world.enroll("p", 2L, 3, true))
+        assertEquals(
+            mapOf("profile" to "p", "revision" to 2L, "picture" to 3, "optIn" to true),
+            requests.last().second
+        )
         assertNull(world.standings("p").own)
         best = 30
         val board = world.standings("p")
@@ -178,6 +170,8 @@ class WorldClientTest {
         assertEquals(101L, requireNotNull(board.own).rank)
         assertEquals(1L, board.top.last().rank)
         assertFalse(storage.read().toString().contains("Gold Star"))
+        world.block("p", board.top.first())
+        assertEquals(mapOf("profile" to "p", "target" to "Gold Star 0"), requests.last().second)
         world.report("p", board.top.first(), ReportReason.Score)
         assertEquals(
             mapOf("profile" to "p", "target" to "Gold Star 0", "reason" to "score"),
@@ -329,7 +323,7 @@ class WorldClientTest {
             refused<AccountUnavailable> { world.pending() }
         }
         val child = start().world
-        refused<AccountUnavailable> { child.preview() }
+        refused<AccountUnavailable> { child.status("p") }
         consent = Consent(DeviceAge.Adult, true, false)
         val disabled = start().world
         refused<AccountUnavailable> { disabled.issue("p", 1) }

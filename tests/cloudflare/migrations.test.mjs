@@ -92,7 +92,7 @@ test("empty local D1 migrates through the complete chain and serves v1, v2 and m
   const { profile } = await a.call("profiles/attach", player);
   const reporter = (await b.call("profiles/attach", player)).profile;
   const { alias } = await a.call("world/enroll", { profile, ...choice });
-  await b.call("world/enroll", { profile: reporter, ...choice, color: 1 });
+  await b.call("world/enroll", { profile: reporter, ...choice });
   const { attempt } = await a.call("world/attempt", { profile, startLevel: 1 });
   const turn = {
     profile,
@@ -114,7 +114,7 @@ test("empty local D1 migrates through the complete chain and serves v1, v2 and m
   );
   const board = () => b.call("world/standings", { profile: reporter });
   assert.deepEqual((await board()).top, [
-    { alias, picture: 17, best: 3, rank: 1 },
+    { alias, picture: player.picture, best: 3, rank: 1 },
   ]);
   const world = (...args) =>
     run(["staging", "world", ...args, "--live"], {
@@ -155,12 +155,8 @@ test("empty local D1 migrates through the complete chain and serves v1, v2 and m
     reports: 0,
   });
   assert.deepEqual((await board()).top, []);
-  await a.call("world/enroll", { profile, ...choice }, 409);
-  const replacement = await a.call("world/enroll", {
-    profile,
-    ...choice,
-    color: 2,
-  });
+  const replacement = await a.call("world/enroll", { profile, ...choice });
+  assert.notEqual(replacement.alias, alias);
   assert.equal((await board()).top[0].best, 3);
   const remove = () => world("remove", review.game, profile, replacement.alias);
   await assert.rejects(remove(), /account_precondition/);

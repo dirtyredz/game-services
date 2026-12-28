@@ -75,10 +75,8 @@ test("attempts survive refresh but cannot move to another profile, installation 
   });
   await call("world/enroll", {
     profile,
-    color: 1,
-    object: 1,
-    number: 1,
-    picture: 0,
+    revision: 1,
+    picture: player.picture,
     optIn: true,
   });
   await call("world/submit", { ...turn, profile }, 409);

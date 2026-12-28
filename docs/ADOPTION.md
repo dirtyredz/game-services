@@ -170,11 +170,9 @@ changes, `AccountUnavailable`, `RecoveryRequired`, rejection or service switch-o
 (503). The library keeps no standings cache. Offer local play throughout.
 
 1. Read `status(profile)` for enrollment, alias, picture, best and maximum start.
-   For a new entry call `preview()` to roll or reroll. Show the returned colors,
-   objects and alias. For edits use `preview(AliasChoice(color, objectIndex, number))`
-   with zero-based indices and 0–999. After explicit approval call
-   `enroll(profile, preview.choice, picture, optIn = true)` with picture 0–17.
-   On 409 recheck status before choosing again.
+   Save the resolved picture first. Call `enroll(profile, revision, picture, optIn = true)`
+   with the acknowledged revision and picture. The service assigns the alias.
+   On 409 reload status and the saved profile, preserving pending edits.
 2. Offer levels 1 through the acknowledged `maxStart`. Await `issue` before play.
    It checks fresh status, including after a lost reply. Keep the game’s own
    local turn regardless of World acceptance. Use total score including 30 per
@@ -200,6 +198,6 @@ changes, `AccountUnavailable`, `RecoveryRequired`, rejection or service switch-o
    A new login ends them. Never unlock from a pending score or personal save.
 4. Render `standings(profile).top` in order with server ranks and show the nullable
    `own` row even outside the page. Use `report(profile, row, ReportReason.Alias)`
-   or `ReportReason.Score` for another player. Confirm `withdraw(profile)` before
+   or `ReportReason.Score` for another player. Use `block(profile, row)` and refresh standings to hide them. Confirm `withdraw(profile)` before
    clearing that entry and its attempts. Rejoining starts over. Withdraw before
    disabling device permission if the player also wants their entry removed.
