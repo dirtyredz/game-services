@@ -31,6 +31,7 @@ docs/
   forms. Its tests are in `tests/worker/accounts/`. `world/` owns opt-in, aliases, ranked attempts and
   standings. The files beside them serve v2 Family (`access.ts` registers and verifies
   devices; `rateLimits.ts` owns rate-window counters and their expiry, also used by `accounts/`;
+  `familyProgress.ts` validates and merges levels and Store ownership, `standings.ts` reads scores, roster and optional progress, and
   `scoreStore.ts` alone chooses the score table; `activeNames.ts` lists the active player keys, also for the operator CLI); `pictures.ts` also publishes account profiles to a
   roster. `starSlingRules.ts` is the one definition of score and level rules. See `docs/API.md`.
 - `src/android/` is a standalone Gradle build. Its `game-services/` module holds the headless
