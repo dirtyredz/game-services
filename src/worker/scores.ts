@@ -1,4 +1,5 @@
-import { namedBody, publish, scoreSource, type Member } from "./names.ts";
+import { namedBody, publish, type Member } from "./names.ts";
+import { scoreSource, scoreUpsert } from "./scoreStore.ts";
 import { memberSql } from "./boards.ts";
 import { validCarried, validTotal } from "./starSlingRules.ts";
 // v0.1.1 posts unversioned scores after a full flight.
@@ -80,20 +81,20 @@ export async function submit(
   { name, key, score }: Score & { key: string },
   totals: boolean,
 ) {
-  const family = member.board === 0;
+  const { insert, values, upsert } = scoreUpsert(
+    member.board,
+    key,
+    name,
+    score,
+  );
   const row = await publish<Score>(
     db,
     member,
     name,
     key,
-    family
-      ? "INSERT INTO shot_scores(canonical,name,score) SELECT ?,?,?"
-      : "INSERT INTO board_scores(board,canonical,name,score) SELECT ?,?,?,?",
-    family ? [key, name, score] : [member.board, key, name, score],
-    `ON CONFLICT DO UPDATE SET
- name = CASE WHEN excluded.score > score THEN excluded.name ELSE name END,
- score = max(score,excluded.score)
- RETURNING name,score`,
+    insert,
+    values,
+    upsert,
   );
   return typeof row === "number" || totals ? row : legacy(row);
 }

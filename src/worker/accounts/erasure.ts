@@ -1,3 +1,4 @@
+import { scoreErasures } from "../scoreStore.ts";
 import { check, type Body } from "./eligibility.ts";
 import { active, invalidate, type Session } from "./sessions.ts";
 
@@ -19,14 +20,12 @@ export async function erase(ctx: Session, scope: "profile" | "game" | "account",
   }
   const profiles = "SELECT id FROM profiles WHERE " + filter;
   const entries = `SELECT board,canonical FROM profile_entries WHERE profile IN (${profiles})`;
-  for (const table of ["player_pictures", "board_scores", "name_reports"]) {
+  for (const table of ["player_pictures", "name_reports"]) {
     steps.push(
       db.prepare(`DELETE FROM ${table} WHERE (board,canonical) IN (${entries})`).bind(...args),
     );
   }
-  steps.push(
-    db.prepare(`DELETE FROM shot_scores WHERE (0,canonical) IN (${entries})`).bind(...args),
-  );
+  steps.push(...scoreErasures(db, entries, args));
   const players = "SELECT game,id FROM profiles WHERE " + filter;
   for (const [table, actor] of [
     ["world_reports", "reporter"],

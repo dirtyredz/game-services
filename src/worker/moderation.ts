@@ -1,6 +1,7 @@
 import { allowed } from "./rateLimits.ts";
 import { memberSql, termsVersion } from "./boards.ts";
 import { namedBody, activeNames, type Member } from "./names.ts";
+import { scoreRemoval } from "./scoreStore.ts";
 
 const reasons = ["rude_name", "personal_info", "bullying", "impersonation"];
 
@@ -55,15 +56,7 @@ export async function moderate(
         `DELETE FROM family_names WHERE board=? AND canonical=? AND ${removed}`,
       )
       .bind(board, key, board, key),
-    board === 0
-      ? db
-          .prepare(`DELETE FROM shot_scores WHERE canonical=? AND ${removed}`)
-          .bind(key, board, key)
-      : db
-          .prepare(
-            `DELETE FROM board_scores WHERE board=? AND canonical=? AND ${removed}`,
-          )
-          .bind(board, key, board, key),
+    scoreRemoval(db, board, key, removed, board, key),
   ]);
   return marked.results.length ? { removed: true } : 403;
 }
