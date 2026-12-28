@@ -6,9 +6,9 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { unstable_splitSqlQuery as splitSql } from "wrangler";
 import { install, player } from "../worker/accounts/accountFixture.ts";
 import { choice } from "../worker/accounts/worldFixture.ts";
-import { moderateWorld } from "../../scripts/cloudflare/world.mjs";
+import { run } from "../../scripts/cloudflare/run.mjs";
 import worker from "../../src/worker/index.ts";
-import { settings } from "../../scripts/cloudflare/targets.mjs";
+import { settings, staging } from "../../scripts/cloudflare/targets.mjs";
 
 test("empty local D1 migrates through the complete chain and serves v1, v2 and moderated World", async (t) => {
   const mf = new Miniflare(
@@ -116,7 +116,44 @@ test("empty local D1 migrates through the complete chain and serves v1, v2 and m
   assert.deepEqual((await board()).top, [
     { alias, picture: 17, best: 3, rank: 1 },
   ]);
-  await moderateWorld(DB, "star-sling", profile, alias, "reset");
+  const world = (...args) =>
+    run(["staging", "world", ...args, "--live"], {
+      env: { GAME_SERVICES_CF_TOKEN: "fixture" },
+      launch: () => JSON.stringify([staging]),
+      request: async (_, { body }) => {
+        const { batch } = JSON.parse(body);
+        const result = await DB.batch(
+          batch.map(({ sql, params = [] }) => DB.prepare(sql).bind(...params)),
+        );
+        return Response.json({ success: true, result });
+      },
+    });
+  const review = {
+    game: "star-sling",
+    target: profile,
+    alias,
+    best: 3,
+    reason: "score",
+  };
+  assert.deepEqual(JSON.parse(await world("reports")), [review]);
+  const state = () =>
+    DB.prepare(
+      `SELECT alias,best,suspended,reset_alias,
+ (SELECT count(*) FROM world_attempts WHERE game=e.game AND profile=e.profile) attempts,
+ (SELECT count(*) FROM world_reports WHERE game=e.game AND target=e.profile) reports
+ FROM world_entries e WHERE game=? AND profile=?`,
+    )
+      .bind(review.game, profile)
+      .first();
+  await world("reset", review.game, profile, alias);
+  assert.deepEqual(await state(), {
+    alias: null,
+    best: 3,
+    suspended: 0,
+    reset_alias: alias,
+    attempts: 0,
+    reports: 0,
+  });
   assert.deepEqual((await board()).top, []);
   await a.call("world/enroll", { profile, ...choice }, 409);
   const replacement = await a.call("world/enroll", {
@@ -125,10 +162,34 @@ test("empty local D1 migrates through the complete chain and serves v1, v2 and m
     color: 2,
   });
   assert.equal((await board()).top[0].best, 3);
+  const remove = () => world("remove", review.game, profile, replacement.alias);
+  await assert.rejects(remove(), /account_precondition/);
+  await b.call("world/report", { ...report, target: replacement.alias });
+  await a.call("world/attempt", { profile, startLevel: 1 });
+  const before = await state();
+  assert.equal(before.attempts, 1);
+  assert.equal(before.reports, 1);
   await assert.rejects(
-    moderateWorld(DB, "star-sling", profile, alias, "remove"),
+    world("remove", review.game, profile, alias),
+    /account_precondition/,
   );
-  await moderateWorld(DB, "star-sling", profile, replacement.alias, "remove");
+  assert.deepEqual(await state(), before);
+  await DB.prepare(
+    `CREATE TRIGGER fail_update BEFORE UPDATE ON world_entries
+ BEGIN SELECT RAISE(ABORT, 'forced failure'); END`,
+  ).run();
+  await assert.rejects(remove(), /forced failure/);
+  assert.deepEqual(await state(), before);
+  await DB.prepare("DROP TRIGGER fail_update").run();
+  await remove();
+  assert.deepEqual(await state(), {
+    alias: null,
+    best: null,
+    suspended: 1,
+    reset_alias: replacement.alias,
+    attempts: 0,
+    reports: 0,
+  });
   await a.call("world/enroll", { profile, ...choice }, 403);
   assert.deepEqual((await board()).top, []);
 });
