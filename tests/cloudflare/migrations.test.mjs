@@ -116,6 +116,59 @@ test("empty local D1 migrates through the complete chain and serves v1, v2 and m
   ]);
   const pending = await a.call("world/attempt", { profile, startLevel: 1 });
   for (const file of files.slice(files.indexOf(upgrade))) await migrate(file);
+  assert.equal(
+    await DB.prepare("SELECT count(*) n FROM family_progress").first("n"),
+    0,
+  );
+  for (const [level, ids] of [
+    [0, "[]"],
+    [335, "[]"],
+    [2, "{}"],
+    [2, "bad"],
+    [2, JSON.stringify(Array(19).fill("balloon.smiles"))],
+  ])
+    await assert.rejects(
+      DB.prepare("INSERT INTO family_progress VALUES(0,'pip',?,?)")
+        .bind(level, ids)
+        .run(),
+    );
+  await DB.batch([
+    DB.prepare("INSERT INTO board_members VALUES(1,0,1)"),
+    DB.prepare("INSERT INTO family_names VALUES(0,'pip','Pip')"),
+  ]);
+  const family = (route, body) =>
+    worker.fetch(
+      new Request("https://example.invalid/v2/" + route, {
+        headers: {
+          ...headers,
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        method: body ? "PUT" : "GET",
+        body: JSON.stringify(body),
+      }),
+      { DB },
+    );
+  const save = (reachedLevel, item) =>
+    family("progress", { name: "Pip", reachedLevel, ownedIds: [item] });
+  const writes = await Promise.all([
+    save(5, "launcher.moonbeam"),
+    save(2, "balloon.smiles"),
+  ]);
+  assert.deepEqual(
+    writes.map((r) => r.status),
+    [200, 200],
+  );
+  assert.deepEqual(await (await family("scores?totals=1&roster=1")).json(), {
+    scores: [],
+    roster: [
+      {
+        name: "Pip",
+        reachedLevel: 5,
+        ownedIds: ["balloon.smiles", "launcher.moonbeam"],
+      },
+    ],
+  });
   assert.deepEqual(await a.call("world/submit", turn), {
     attempt,
     best: 3,

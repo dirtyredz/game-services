@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { fixture } from "./fixture.ts";
 
+const defaults = { reachedLevel: 1, ownedIds: [] };
 const terms = { termsVersion: 1 };
 async function setup(t: test.TestContext) {
   t.mock.method(Date, "now", () => 1800000000000);
@@ -430,8 +431,8 @@ test("setup requires membership, terms and strict names even on board zero", asy
   const read = async () =>
     (await call(host, "scores?totals=1&roster=1", undefined, "GET")).json();
   assert.deepEqual(await read(), {
-    scores: [{ name: "A", score: 4 }],
-    roster: [{ name: "Éva" }],
+    scores: [{ name: "A", score: 4, ...defaults }],
+    roster: [{ name: "Éva", ...defaults }],
   });
   assert.equal(
     (await call(host, "board/report", { name: "Éva", reason: "personal_info" }))
@@ -461,7 +462,10 @@ test("joined players see unscored names and existing pictures until a genuine ze
     assert.equal((await add(name)).status, 200);
   assert.deepEqual(await read(), {
     scores: [],
-    roster: [{ name: "Mia" }, { name: "Pip", pictureId: 17 }],
+    roster: [
+      { name: "Mia", ...defaults },
+      { name: "Pip", pictureId: 17, ...defaults },
+    ],
   });
   assert.deepEqual(await read("Bearer " + token), { scores: [], roster: [] });
   for (const path of ["scores", "scores?totals=1", "scores?roster=1"])
@@ -469,8 +473,8 @@ test("joined players see unscored names and existing pictures until a genuine ze
   await call(guest, "scores", { name: "Pip", score: 0, durationMs: 5000 });
   assert.equal((await add("PIP")).status, 200);
   assert.deepEqual(await read(), {
-    scores: [{ name: "Pip", score: 0, pictureId: 17 }],
-    roster: [{ name: "Mia" }],
+    scores: [{ name: "Pip", score: 0, pictureId: 17, ...defaults }],
+    roster: [{ name: "Mia", ...defaults }],
   });
   assert.equal(
     await (await call(guest, "scores", undefined, "GET")).text(),
@@ -481,7 +485,10 @@ test("joined players see unscored names and existing pictures until a genuine ze
     200,
   );
   assert.equal((await add("Pip")).status, 410);
-  assert.deepEqual(await read(), { scores: [], roster: [{ name: "Mia" }] });
+  assert.deepEqual(await read(), {
+    scores: [],
+    roster: [{ name: "Mia", ...defaults }],
+  });
 });
 
 test("setup shares the last slot with scores and pictures", async (t) => {
