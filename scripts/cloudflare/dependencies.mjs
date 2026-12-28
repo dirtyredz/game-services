@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Refusal, requireSafe } from "./targets.mjs";
+import { Refusal, requireSafe } from "./deployment/targets.mjs";
 
 const manifest = (file) => JSON.parse(readFileSync(file, "utf8"));
 const sdk = "@1password/sdk";

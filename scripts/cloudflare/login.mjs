@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { requireSafe, Refusal } from "./targets.mjs";
+import { requireSafe, Refusal } from "./deployment/targets.mjs";
 import { probe, templateUrl } from "./token.mjs";
 import { ensureDependencies } from "./dependencies.mjs";
 import {

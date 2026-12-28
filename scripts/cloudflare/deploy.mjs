@@ -9,8 +9,8 @@ import {
   serviceVars,
   requireSafe,
   checkConfig,
-} from "./targets.mjs";
-import { wrangler } from "./wrangler.mjs";
+} from "./deployment/targets.mjs";
+import { wrangler } from "./deployment/wrangler.mjs";
 
 const base = "32149376c384b2e6788732e8e6865f3430f1f0d7";
 const record = (target) => join(root, ".tmp", target.name + "-old-version");

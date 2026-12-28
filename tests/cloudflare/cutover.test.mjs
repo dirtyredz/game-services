@@ -5,14 +5,14 @@ import {
   migrate,
   migrations,
   pending,
-} from "../../scripts/cloudflare/data.mjs";
+} from "../../scripts/cloudflare/deployment/data.mjs";
 import {
   root,
   staging,
   live,
   workspace,
   commit,
-} from "../../scripts/cloudflare/targets.mjs";
+} from "../../scripts/cloudflare/deployment/targets.mjs";
 import { rehearse } from "../../scripts/cloudflare/rehearse.mjs";
 import { run } from "../../scripts/cloudflare/run.mjs";
 import {

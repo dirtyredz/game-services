@@ -10,7 +10,7 @@ import {
   windowsClipboard,
 } from "../../scripts/cloudflare/token-input.mjs";
 import { templateUrl } from "../../scripts/cloudflare/token.mjs";
-import { staging } from "../../scripts/cloudflare/targets.mjs";
+import { staging } from "../../scripts/cloudflare/deployment/targets.mjs";
 
 const account = "a".repeat(32);
 const secret = "cfat_" + "s".repeat(40);

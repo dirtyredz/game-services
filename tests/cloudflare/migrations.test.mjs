@@ -8,7 +8,10 @@ import { install, player } from "../worker/accounts/accountFixture.ts";
 import { choice } from "../worker/accounts/worldFixture.ts";
 import { run } from "../../scripts/cloudflare/run.mjs";
 import worker from "../../src/worker/index.ts";
-import { settings, staging } from "../../scripts/cloudflare/targets.mjs";
+import {
+  settings,
+  staging,
+} from "../../scripts/cloudflare/deployment/targets.mjs";
 
 test("empty local D1 migrates through the complete chain and serves v1, v2 and moderated World", async (t) => {
   const mf = new Miniflare(

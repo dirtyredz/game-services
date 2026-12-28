@@ -1,6 +1,6 @@
 import { activeNames } from "../../src/worker/activeNames.ts";
-import { requireSafe } from "./targets.mjs";
-import { tableNames } from "./data.mjs";
+import { requireSafe } from "./deployment/targets.mjs";
+import { tableNames } from "./deployment/data.mjs";
 
 const fields = [
   "id",

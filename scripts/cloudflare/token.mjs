@@ -1,4 +1,4 @@
-import { staging, database, requireSafe } from "./targets.mjs";
+import { staging, database, requireSafe } from "./deployment/targets.mjs";
 
 const permissions = [
   { key: "d1", type: "edit" },

@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { devNull } from "node:os";
 import { parse, run } from "../../scripts/cloudflare/run.mjs";
-import { wrangler } from "../../scripts/cloudflare/wrangler.mjs";
+import { wrangler } from "../../scripts/cloudflare/deployment/wrangler.mjs";
 import {
   commit,
   account,
@@ -22,7 +22,7 @@ import {
   config,
   database,
   workspace,
-} from "../../scripts/cloudflare/targets.mjs";
+} from "../../scripts/cloudflare/deployment/targets.mjs";
 
 const ref = commit().slice(0, 7);
 test("World review pins one D1 batch and rejects partial results", async () => {
@@ -329,9 +329,14 @@ test("staging create verifies only, and moderation filters unexpected fields", a
   );
 });
 
+const runnerSources = (dir) =>
+  readdirSync(dir, { recursive: true }).filter(
+    (n) => n.endsWith(".mjs") && !n.includes("node_modules"),
+  );
+
 test("no shipped staging entry point creates or deletes resources", async () => {
   const dir = join(root, "scripts/cloudflare");
-  for (const name of readdirSync(dir).filter((n) => n.endsWith(".mjs")))
+  for (const name of runnerSources(dir))
     assert.doesNotMatch(
       readFileSync(join(dir, name), "utf8"),
       /"d1",\s*"(create|delete)"|\[\s*"delete",/,
@@ -392,7 +397,7 @@ test("production and staging cannot be redirected or release 0006", () => {
 
 test("production and staging read the same Game Services token", () => {
   const dir = join(root, "scripts/cloudflare");
-  for (const name of readdirSync(dir).filter((n) => n.endsWith(".mjs")))
+  for (const name of runnerSources(dir))
     assert.doesNotMatch(
       readFileSync(join(dir, name), "utf8"),
       /STAR_SLING_CF_TOKEN/,

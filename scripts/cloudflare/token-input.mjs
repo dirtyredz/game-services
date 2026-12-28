@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { emitKeypressEvents } from "node:readline";
-import { requireSafe, Refusal } from "./targets.mjs";
+import { requireSafe, Refusal } from "./deployment/targets.mjs";
 
 // Reads one line in raw mode: the terminal echoes nothing, so only the prompt
 // and one mask per character (if any) reach the screen. Keys are handled here,

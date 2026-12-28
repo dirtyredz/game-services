@@ -7,7 +7,7 @@ import {
   database,
   requireSafe,
   Refusal,
-} from "./targets.mjs";
+} from "./deployment/targets.mjs";
 import { moderate, runModeration } from "./moderate.mjs";
 import { worldBatch, runWorld } from "./world.mjs";
 import {
@@ -18,9 +18,9 @@ import {
   migrate,
   requireProgress,
   tableNames,
-} from "./data.mjs";
+} from "./deployment/data.mjs";
 import { deploy, rollback, versions, maintain } from "./deploy.mjs";
-import { wrangler } from "./wrangler.mjs";
+import { wrangler } from "./deployment/wrangler.mjs";
 
 export function parse(argv) {
   const args = [...argv];

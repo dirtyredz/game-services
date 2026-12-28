@@ -17,6 +17,7 @@ tests/
   cloudflare/
 db/migrations/
 scripts/cloudflare/
+  deployment/        pinned targets, Wrangler launch, D1 data checks
   enrollment/        isolated 1Password SDK
 scripts/owner/
 docs/
@@ -41,7 +42,7 @@ docs/
   enrollment, ranked turns, standings and reporting. See `docs/ADOPTION.md`.
 - `anu.commands.json` runs the Android fast gate, defined in `src/android/build.gradle.kts`; lint rules are in `.editorconfig`.
 - `db/migrations/` holds the ordered D1 SQL chain. `wrangler.toml` binds a local database, with an `env.staging` block for staging.
-- `scripts/cloudflare/` holds the guarded runner. `run.mjs` selects transport and credentials, `targets.mjs` pins resources and snapshots commits, `deploy.mjs` owns activation and rollback, `wrangler.mjs` launches Wrangler, and `data.mjs` shares ledger and inventory checks with offline `rehearse.mjs`. Owner enrollment uses `login.mjs`,
+- `scripts/cloudflare/` holds the guarded runner. `run.mjs` selects transport and credentials and `deploy.mjs` owns activation and rollback. In `deployment/`, `targets.mjs` pins resources and snapshots commits, `wrangler.mjs` launches Wrangler, and `data.mjs` owns export, migration and the ledger and inventory checks shared with offline `rehearse.mjs`. Owner enrollment uses `login.mjs`,
   read-only checks in `token.mjs` and the isolated 1Password SDK in `enrollment/`. `world.mjs` owns
   report review and the atomic moderation batch. `tests/cloudflare/`
   covers offline commands, synthetic remote responses and the empty D1 migration test.

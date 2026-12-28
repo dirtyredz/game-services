@@ -17,13 +17,13 @@ import {
   pending,
   bookmark,
   exportPath,
-} from "../../scripts/cloudflare/data.mjs";
+} from "../../scripts/cloudflare/deployment/data.mjs";
 import {
   commit,
   workspace,
   staging,
   root,
-} from "../../scripts/cloudflare/targets.mjs";
+} from "../../scripts/cloudflare/deployment/targets.mjs";
 import { moderate } from "../../scripts/cloudflare/moderate.mjs";
 
 const ref = commit();

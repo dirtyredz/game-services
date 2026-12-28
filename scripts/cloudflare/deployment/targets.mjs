@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-export const root = resolve(import.meta.dirname, "../..");
+export const root = resolve(import.meta.dirname, "../../..");
 export const account = "56ef4f4b38de350ea7be124222d200cc";
 export const live = Object.freeze({
   name: "star-sling",

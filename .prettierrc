@@ -7,7 +7,7 @@
   "endOfLine": "lf",
   "overrides": [
     {
-      "files": ["{src,tests}/worker/*.ts", "{scripts,tests}/cloudflare/*.mjs"],
+      "files": ["{src,tests}/worker/*.ts", "{scripts,tests}/cloudflare/**/*.mjs"],
       "options": {
         "printWidth": 80
       }

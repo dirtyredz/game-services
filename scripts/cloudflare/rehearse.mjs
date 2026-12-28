@@ -8,8 +8,8 @@ import {
   migrations,
   remaining,
   tableNames,
-} from "./data.mjs";
-import { requireSafe, root, Refusal } from "./targets.mjs";
+} from "./deployment/data.mjs";
+import { requireSafe, root, Refusal } from "./deployment/targets.mjs";
 
 function simulate(exported, apply, isStaging) {
   const db = new DatabaseSync(":memory:");

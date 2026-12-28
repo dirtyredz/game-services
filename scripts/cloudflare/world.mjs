@@ -1,4 +1,4 @@
-import { requireSafe } from "./targets.mjs";
+import { requireSafe } from "./deployment/targets.mjs";
 
 const reported = `FROM world_reports r JOIN world_entries e
  ON e.game=r.game AND e.profile=r.target`;
