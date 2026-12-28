@@ -37,7 +37,7 @@ private fun Fields.int(key: String, range: IntRange): Int {
 
 private fun Fields.maxStart(best: Int?): Int {
     val level = int("maxStart", 1..334)
-    valid(level == (best ?: 0) / 30 + 1)
+    valid(level >= (best ?: 0) / 30 + 1)
     return level
 }
 

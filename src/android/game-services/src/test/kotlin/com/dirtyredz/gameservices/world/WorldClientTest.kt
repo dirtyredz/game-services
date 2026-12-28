@@ -26,6 +26,8 @@ class WorldClientTest {
     private var issued = 0
     private var enrolled = true
     private var best: Int? = null
+    private var statusLimit: Number? = null
+    private var receiptLimit: Number = 2
     private var loseReply = false
     private var wrongReceipt = false
     private var submitStatus: Int? = null
@@ -86,7 +88,7 @@ class WorldClientTest {
                         "alias" to alias.takeIf { enrolled },
                         "picture" to 3.takeIf { enrolled },
                         "best" to best,
-                        "maxStart" to (1 + (best ?: 0) / 30)
+                        "maxStart" to (statusLimit ?: (1 + (best ?: 0) / 30))
                     )
 
                     "/v3/world/attempt" -> mapOf(
@@ -102,7 +104,7 @@ class WorldClientTest {
                         mapOf(
                             "attempt" to if (wrongReceipt) "other" else body["attempt"],
                             "best" to 30,
-                            "maxStart" to 2
+                            "maxStart" to receiptLimit
                         )
                     }
 
@@ -187,6 +189,36 @@ class WorldClientTest {
             mapOf("profile" to "p", "target" to "Gold Star 0", "reason" to "score"),
             requests.last().second
         )
+    }
+
+    @Test fun savedStartsCanExceedPublicProgress() = runBlocking {
+        val world = start().world
+        statusLimit = 5
+        assertNull(world.status("p").best)
+        assertEquals(5, world.issue("p", 5).startLevel)
+        best = 30
+        statusLimit = 334
+        assertEquals(334, world.issue("p", 334).startLevel)
+        val turn = world.complete(world.issue("p", 2), 30, 0)
+        receiptLimit = 334
+        assertEquals(WorldReceipt(turn.attempt.id, 30, 334), world.submit(turn))
+        assertTrue(world.pending().isEmpty())
+    }
+
+    @Test fun invalidStartLimitsPreventIssueAndKeepPendingCompletions() = runBlocking {
+        val world = start().world
+        best = 30
+        val turn = world.complete(world.issue("p", 1), 30, 2500)
+        for (invalid in listOf<Number>(0, 1, 2.5, 335)) {
+            statusLimit = invalid
+            refused<IOException> { world.issue("p", 1) }
+            assertEquals(1, issued)
+            receiptLimit = invalid
+            refused<IOException> { world.submit(turn) }
+            assertEquals(turn.attempt.id, world.pending().single().attempt.id)
+        }
+        receiptLimit = 5
+        assertEquals(WorldReceipt(turn.attempt.id, 30, 5), world.submit(turn))
     }
 
     @Test fun durableRetryAcrossRestartAndRefresh() = runBlocking {
