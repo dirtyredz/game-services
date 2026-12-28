@@ -1,4 +1,4 @@
-import { allowed } from "./access.ts";
+import { allowed } from "./rateLimits.ts";
 import { memberSql, termsVersion } from "./boards.ts";
 import { namedBody, activeNames, type Member } from "./names.ts";
 

@@ -1,4 +1,5 @@
-import { allowed, hash } from "../access.ts";
+import { hash } from "../access.ts";
+import { allowed } from "../rateLimits.ts";
 
 function page(content: string, status = 200) {
   return new Response(

@@ -2,6 +2,7 @@ import { boardRequest, expireInvitations, termsVersion } from "./boards.ts";
 import { addName } from "./roster.ts";
 import { moderate } from "./moderation.ts";
 import { access, expire } from "./access.ts";
+import { expireLimits } from "./rateLimits.ts";
 import { putPicture } from "./pictures.ts";
 import { shots, submission, submit, standings } from "./scores.ts";
 
@@ -48,6 +49,7 @@ export function createWorker(games: readonly Game[]) {
 
 async function scheduled(_event: ScheduledController, env: Env) {
   await expireInvitations(env.DB);
+  await expireLimits(env.DB);
   await expire(env.DB);
   if (accountsEnabled(env)) await expireAccounts(env.DB);
 }
