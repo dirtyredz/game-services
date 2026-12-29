@@ -50,10 +50,35 @@ Smoke (no production writes):
 
 ## Rollback
 
-`run rollback b4448df6-f2b2-449d-9cd3-c8ef3dba1101 --live`
+Same checkout and token as the steps above. Roll the Worker back first.
+
+1. Worker:
+
+   ```powershell
+   node scripts/cloudflare/run.mjs rollback b4448df6-f2b2-449d-9cd3-c8ef3dba1101 --live
+   node scripts/cloudflare/run.mjs versions --live
+   ```
+
+2. Data, only if D1 itself is wrong and only with Skippy's approval, because it discards all play
+   since the bookmark. `$bookmark` is the value step 2 printed right before the migration.
+   Restoring it also undoes 0010 to 0012, so the new Worker must not be serving. Run through
+   `run_with_secrets` with `CF` = `op://Agents/Game Services Cloudflare/credential`:
+
+   ```powershell
+   $db = "https://api.cloudflare.com/client/v4/accounts/56ef4f4b38de350ea7be124222d200cc/d1/database/042df20f-2b0c-4933-87b4-bfa70fa54495"
+   Invoke-RestMethod -Method Post -Uri "$db/time_travel/restore?bookmark=$bookmark" -Headers @{ Authorization = "Bearer $env:CF" }
+   node scripts/cloudflare/run.mjs inventory --live
+   ```
+
+   This is the endpoint Wrangler's `d1 time-travel restore` calls. It has not been rehearsed here.
 
 The runner can only return to the recorded pre-cutover Family Worker, **not** to `9d45afd1`.
-Migrations stay (additive). `PUT /v2/progress` then fails and phones keep their unlocks locally.
-A later deploy is allowed after a rollback. If the problem is D1 data, stop and use the step 2
-bookmark only with Skippy's approval, since restoring it discards later play. Keep both pin files
-in `.tmp/`.
+Migrations stay after a Worker rollback (additive). `PUT /v2/progress` then fails and phones keep
+their unlocks locally. A later deploy is allowed after a rollback. Keep both pin files in `.tmp/`.
+
+## Pre-deploy checks (2026-12-28, read-only)
+
+Production matched: `9d45afd1` at 100%, ledger through 0009. A private export was rehearsed through
+0012 with inventory unchanged. A row comparison of all 24 existing tables on their existing columns
+found no change; the only new tables are `world_blocks` and `family_progress`. An export needs a
+new file name each time: use `production-before-0012-deploy.sql` in steps 3, 4 and 6.
