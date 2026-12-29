@@ -1,7 +1,10 @@
 # Production rollout: Family progress (dk-1e539238)
 
-Status: planned, not run. Nothing here runs until Skippy confirms the re-issued Star Sling
-validator PASS.
+Status: **on hold, not run**. The owner answered on 2026-12-28 (Mailbox
+`gs-prod-deploy-world-dark-1228`): "Production deploy: Hold until the World validator runs". The
+World two-phone validator needs accounts on in staging, which waits on the Google sign-in clients.
+The Star Sling validator passed on 2026-12-28. After the World validator passes, recheck `main`,
+repeat steps 1 to 4 and get Skippy's go.
 
 ## What this ships
 
