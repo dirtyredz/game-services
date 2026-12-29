@@ -46,3 +46,7 @@ Build nothing for "parents change names" (Mailbox `starsling-parent-rename-meani
 ## Family progress sync (dk-1e539238)
 
 Family members share reached levels and Store ownership by board and player name, while equipment selection stays on each phone. See [Family progress sync](plans/game-services-family-progress.md).
+
+## Withdrawal keeps reports and blocks against the player (dk-92f9ccf7)
+
+Withdrawal removes what the player owns: their blocks, the reports they filed, attempts and the public score. Reports against them and other players' blocks on them stay, so withdrawing and rejoining cannot shed either. The under-13 correction and erasure still delete both directions. A report on a withdrawn entry lists with no alias or score and cannot be acted on until the player rejoins under the same alias.
