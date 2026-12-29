@@ -1,10 +1,12 @@
 # Production rollout: Family progress (dk-1e539238)
 
-Status: **on hold, not run**. The owner answered on 2026-12-28 (Mailbox
-`gs-prod-deploy-world-dark-1228`): "Production deploy: Hold until the World validator runs". The
-World two-phone validator needs accounts on in staging, which waits on the Google sign-in clients.
-The Star Sling validator passed on 2026-12-28. After the World validator passes, recheck `main`,
-repeat steps 1 to 4 and get Skippy's go.
+Status: **run on 2026-12-28**, steps 1 to 9 OK. Step 10 is with Star Sling. The owner first held
+it (`gs-prod-deploy-world-dark-1228`), then on corrected facts (production already carried the
+World code, unreachable) answered "Deploy now, World stays off"
+(`gs-prod-deploy-corrected-1228`). The World validator still gates turning World on.
+
+Result: Worker `e0218416-04ac-49a3-be4a-11c644b8b46d` at 100% (previous `9d45afd1`), D1 through 0012, existing counts and digests unchanged. Restore bookmark taken before the migration:
+`0000048d-00000000-00005150-2d64a2ad661a16e9d5e1ceefaa50fc9e`.
 
 ## What this ships
 
