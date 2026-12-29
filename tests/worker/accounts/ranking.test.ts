@@ -71,7 +71,10 @@ test("indexed top 100, stable ties across the cutoff and exact own competition r
   await call("world/block", block);
   await call("world/block", { profile: "p0", target: alias });
   await call("world/withdraw", { profile });
-  assert.deepEqual(sql.prepare("SELECT * FROM world_blocks").all(), []);
+  // Only the withdrawer's own block goes; another player's block on them stays.
+  assert.deepEqual(sql.prepare("SELECT viewer FROM world_blocks").all().map(Object.values), [
+    ["p0"],
+  ]);
   for (const query of [leaders, own]) {
     const plan = sql
       .prepare("EXPLAIN QUERY PLAN " + query)

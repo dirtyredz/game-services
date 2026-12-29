@@ -179,14 +179,18 @@ test("withdrawing and enrolling again keeps the same alias", async (t) => {
   assert.equal((await call("world/enroll", { profile, ...choice })).alias, alias);
 });
 
-test("a withdrawn alias stays hidden and reserved for its profile", async (t) => {
-  // Every profile draws the same catalogue sequence.
+// Every profile draws the same catalogue sequence.
+function pinDraws(t: test.TestContext) {
   const digest = crypto.subtle.digest.bind(crypto.subtle);
   t.mock.method(crypto.subtle, "digest", (algorithm: string, data: Uint8Array) => {
     const input = new TextDecoder().decode(data);
     if (!input.startsWith("world-alias:")) return digest(algorithm, data);
     return Promise.resolve(new Uint8Array(32).fill(Number(input.split(":").at(-1))).buffer);
   });
+}
+
+test("a withdrawn alias stays hidden and reserved for its profile", async (t) => {
+  pinDraws(t);
   const { call, profile, alias, run } = await ranked(t);
   await call("world/submit", await run());
   await call("world/withdraw", { profile });
@@ -206,6 +210,8 @@ test("a withdrawn alias stays hidden and reserved for its profile", async (t) =>
 
 test("an enrollment that read before a withdrawal cannot replace the reserved alias", async (t) => {
   const { call, sql, env, key, profile } = await ranked(t);
+  // No pinned draw is the held name, so the stale enrollment cannot claim it by luck.
+  pinDraws(t);
   // Not the first draw, as after a collision, so a stale enrollment would write another name.
   const alias = "Violet Rocket 277";
   sql.prepare("UPDATE world_entries SET alias=?").run(alias);
@@ -233,6 +239,40 @@ test("an enrollment that read before a withdrawal cannot replace the reserved al
   await call("world/enroll", { profile, ...choice }, 409);
   assert.equal(paused, true);
   assert.equal((await call("world/enroll", { profile, ...choice })).alias, alias);
+});
+
+test("withdrawing keeps other players' reports and blocks against the player", async (t) => {
+  const { call, sql, env, profile, alias, run } = await ranked(t);
+  await call("world/submit", await run());
+  const other = await install(env.DB);
+  other.config.WORLD = "on";
+  await other.create();
+  const viewer = (await other.call("profiles/attach", player)).profile;
+  const theirs = (await other.call("world/enroll", { profile: viewer, ...choice })).alias;
+  const { attempt } = await other.call("world/attempt", { profile: viewer, startLevel: 1 });
+  t.mock.timers.tick(2500);
+  const result = { score: 30, durationMs: 2500, startLevel: 1, rules: 1 };
+  await other.call("world/submit", { profile: viewer, attempt, ...result });
+  await other.call("world/block", { profile: viewer, target: alias });
+  await other.call("world/report", { profile: viewer, target: alias, reason: "alias" });
+  await call("world/block", { profile, target: theirs });
+  await call("world/report", { profile, target: theirs, reason: "score" });
+
+  await call("world/withdraw", { profile });
+  await call("world/enroll", { profile, ...choice });
+  await call("world/submit", await run());
+
+  const rows = (query: string) => sql.prepare(query).all().map(Object.values);
+  assert.deepEqual(rows("SELECT reporter,target FROM world_reports"), [[viewer, profile]]);
+  assert.deepEqual(rows("SELECT viewer,target FROM world_blocks"), [[viewer, profile]]);
+  const { top } = await other.call("world/standings", { profile: viewer });
+  assert.deepEqual(
+    top.map((row: { alias: string }) => row.alias),
+    [theirs],
+  );
+  assert.deepEqual(await other.call("world/blocked", { profile: viewer }), {
+    blocked: [{ alias }],
+  });
 });
 
 test("an under-13 correction clears a withdrawn entry but keeps a moderation marker", async (t) => {

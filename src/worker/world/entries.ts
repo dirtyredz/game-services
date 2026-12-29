@@ -29,43 +29,44 @@ export function claimAlias(
     .bind(game, profile, alias, picture, game, profile, alias);
 }
 
-// Clears what hangs off the players' entries. `players` selects (game, profile) pairs.
+// Rows the players own: their blocks, the reports they filed and their attempts. `players` selects
+// (game, profile) pairs.
 function clear(db: D1Database, players: string, args: (string | number)[]) {
-  const links = [
-    ["world_blocks", "viewer"],
-    ["world_reports", "reporter"],
-  ].map(([table, actor]) =>
-    db
-      .prepare(
-        `DELETE FROM ${table} WHERE (game,target) IN (${players}) OR (game,${actor}) IN (${players})`,
-      )
-      .bind(...args, ...args),
-  );
-  const own = (sql: string) => db.prepare(`${sql} (game,profile) IN (${players})`).bind(...args);
-  return { own, steps: [...links, own("DELETE FROM world_attempts WHERE")] };
+  const where = (sql: string, column = "profile") =>
+    db.prepare(`${sql} (game,${column}) IN (${players})`).bind(...args);
+  const steps = [
+    where("DELETE FROM world_blocks WHERE", "viewer"),
+    where("DELETE FROM world_reports WHERE", "reporter"),
+    where("DELETE FROM world_attempts WHERE"),
+  ];
+  return { where, steps };
 }
 
 // Voluntary withdrawal: nothing stays public, and the alias stays reserved for this profile.
+// Other players' reports and blocks against it stay, so rejoining cannot shed them.
 // Suspended rows are left alone.
 export function withdrawFromWorld(db: D1Database, game: string, profile: string) {
-  const { own, steps } = clear(db, "SELECT ?,?", [game, profile]);
+  const { where, steps } = clear(db, "SELECT ?,?", [game, profile]);
   return [
     ...steps,
-    own(`UPDATE world_entries SET best=NULL,alias=NULL,
+    where(`UPDATE world_entries SET best=NULL,alias=NULL,
  reset_alias=CASE WHEN alias IS NULL THEN reset_alias ELSE coalesce(reset_alias,'')||'|'||alias END
  WHERE suspended=0 AND`),
   ];
 }
 
-// The under-13 correction: releases the alias too. Moderation markers stay.
+// The under-13 correction: clears reports and blocks against the players and releases the alias.
+// Moderation markers stay.
 export function removeFromWorld(db: D1Database, players: string, ...args: (string | number)[]) {
-  const { own, steps } = clear(db, players, args);
+  const { where, steps } = clear(db, players, args);
   return [
     ...steps,
-    own(
+    where("DELETE FROM world_blocks WHERE", "target"),
+    where("DELETE FROM world_reports WHERE", "target"),
+    where(
       "DELETE FROM world_entries WHERE suspended=0 AND (reset_alias IS NULL OR reset_alias LIKE '|%') AND",
     ),
-    own(
+    where(
       `UPDATE world_entries SET alias=NULL,best=NULL,reset_alias=${released} WHERE suspended=0 AND`,
     ),
   ];
